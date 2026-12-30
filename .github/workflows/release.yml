@@ -1,23 +1,21 @@
-name: Release
-
-# A version tag builds a draft release for review.
-# Publishing that draft triggers store submission.
-
+name: GitHub release
 on:
+  workflow_dispatch:
   push:
-    tags:
-      - 'v*'
-  release:
-    types: [published]
+    branches: [master]
+    paths: [package.json, .github/workflows/release.yml]
+    tags: ['v*']
 
 permissions:
   contents: write
 
+concurrency:
+  group: github-release
+  cancel-in-progress: false
+
 jobs:
   draft:
-    if: github.event_name == 'push'
     runs-on: ubuntu-latest
-
     steps:
       - uses: actions/checkout@v7
 
@@ -28,143 +26,34 @@ jobs:
           node-version: 22
           cache: 'pnpm'
 
-      - name: Verify version matches tag
+      - name: Build and verify browser packages
         run: |
-          VERSION="${GITHUB_REF#refs/tags/v}"
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-
-          # Require the package version to match the tag before naming artifacts.
-          node -e "
-            const fs = require('node:fs');
-            const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-            const tag = '$VERSION';
-            if (pkg.version !== tag) {
-              console.error('Version mismatch: package.json=' + pkg.version + ', tag=' + tag);
-              process.exit(1);
-            }
-            console.log('Version validation passed: ' + tag);
-          "
-
-      - run: pnpm install
-
-      - run: pnpm typecheck
-
-      - run: pnpm lint
-
-      - run: pnpm test
-
-      - run: pnpm build:all
-
-      - name: Verify artifact localization
-        run: pnpm verify:artifact
-
-      - name: Create draft release
-        uses: softprops/action-gh-release@v3
-        with:
-          draft: true
-          files: |
-            dist/chatgpt-markdown-exporter-*-chrome.zip
-            dist/chatgpt-markdown-exporter-*-firefox.zip
-          generate_release_notes: true
-
-  submit:
-    if: github.event_name == 'release'
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: pnpm/action-setup@v5
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: 'pnpm'
-
-      - name: Read version from release tag
-        run: |
-          VERSION="${GITHUB_REF#refs/tags/v}"
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-
-      - run: pnpm install
-
-      - run: pnpm build:all
-
-      - name: Verify artifact localization
-        run: pnpm verify:artifact
-
-      - name: Check Chrome Web Store secrets
-        id: chrome-secrets
-        env:
-          CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
-          CHROME_PUBLISHER_ID: ${{ secrets.CHROME_PUBLISHER_ID }}
-          CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL: ${{ secrets.CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL }}
-          CHROME_SERVICE_ACCOUNT_PRIVATE_KEY: ${{ secrets.CHROME_SERVICE_ACCOUNT_PRIVATE_KEY }}
-        run: |
-          if [ -n "$CHROME_EXTENSION_ID" ] && [ -n "$CHROME_PUBLISHER_ID" ] && [ -n "$CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL" ] && [ -n "$CHROME_SERVICE_ACCOUNT_PRIVATE_KEY" ]; then
-            echo "available=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Chrome submission skipped: Missing CHROME_EXTENSION_ID / CHROME_PUBLISHER_ID / CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL / CHROME_SERVICE_ACCOUNT_PRIVATE_KEY of which one or more"
-          fi
-
-      - name: Submit to Chrome Web Store
-        if: ${{ steps.chrome-secrets.outputs.available == 'true' }}
-        env:
-          CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
-          CHROME_PUBLISHER_ID: ${{ secrets.CHROME_PUBLISHER_ID }}
-          CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL: ${{ secrets.CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL }}
-          CHROME_SERVICE_ACCOUNT_PRIVATE_KEY: ${{ secrets.CHROME_SERVICE_ACCOUNT_PRIVATE_KEY }}
-        run: |
-          # Use the raw multiline PEM, extracted with jq as shown below.
-          #   jq -r .private_key key.json | gh secret set CHROME_SERVICE_ACCOUNT_PRIVATE_KEY
-          # Literal escaped newlines and base64-encoded JSON cause signing failures.
-          if ! printf '%s' "$CHROME_SERVICE_ACCOUNT_PRIVATE_KEY" | grep -q '^-----BEGIN .*PRIVATE KEY-----'; then
-            echo "::error::CHROME_SERVICE_ACCOUNT_PRIVATE_KEY must start with -----BEGIN PRIVATE KEY-----. Extract the key with jq -r .private_key."
+          VERSION=$(node -p "require('./package.json').version")
+          [[ "$VERSION" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$VERSION" ]]; then
             exit 1
           fi
-          if [ "$(printf '%s' "$CHROME_SERVICE_ACCOUNT_PRIVATE_KEY" | wc -l)" -lt 2 ]; then
-            echo "::error::CHROME_SERVICE_ACCOUNT_PRIVATE_KEY must contain real line breaks. Extract it with jq -r .private_key."
-            exit 1
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          pnpm install --frozen-lockfile
+          pnpm typecheck
+          pnpm lint
+          pnpm test --maxWorkers=3 --testTimeout=20000
+          pnpm build:all
+          pnpm verify:artifact
+
+      - name: Create draft with source, unsigned builds and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "Release already exists. Leaving it unchanged."
+            exit 0
           fi
-
-          # WXT delegates submission to the CLI pinned by the pnpm override.
-          npx wxt submit \
-            --chrome-zip "dist/chatgpt-markdown-exporter-${VERSION}-chrome.zip" \
-            --chrome-api-version v2 \
-            --chrome-publish-type STAGED_PUBLISH
-
-      - name: Check AMO secrets
-        id: amo-secrets
-        env:
-          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
-          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
-        run: |
-          if [ -n "$AMO_JWT_ISSUER" ] && [ -n "$AMO_JWT_SECRET" ]; then
-            echo "available=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "available=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Prepare AMO metadata
-        if: ${{ steps.amo-secrets.outputs.available == 'true' }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          # Use the GitHub release notes for AMO to avoid duplicate maintenance.
-          gh release view "v${VERSION}" --json body -q .body > /tmp/release-notes.md
-          node scripts/prepare-amo-metadata.mjs /tmp/amo-metadata.json /tmp/release-notes.md
-
-      - name: Submit to Firefox Add-ons (AMO)
-        if: ${{ steps.amo-secrets.outputs.available == 'true' }}
-        env:
-          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
-          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
-        run: |
-          npx web-ext sign \
-            --source-dir dist/firefox-mv3 \
-            --channel=listed \
-            --amo-metadata /tmp/amo-metadata.json \
-            --upload-source-code dist/chatgpt-markdown-exporter-*-sources.zip \
-            --api-key "$AMO_JWT_ISSUER" \
-            --api-secret "$AMO_JWT_SECRET"
+          mkdir artifacts
+          git archive --format=zip -o "artifacts/Source-$VERSION.zip" "$GITHUB_SHA"
+          cp "dist/chatgpt-markdown-exporter-$VERSION-firefox.zip" "artifacts/Firefox-$VERSION.zip"
+          cp "dist/chatgpt-markdown-exporter-$VERSION-chrome.zip" "artifacts/Chrome-$VERSION.zip"
+          (cd artifacts && sha256sum *.zip > SHA256SUMS)
+          gh release create "v$VERSION" artifacts/* --draft --target "$GITHUB_SHA" \
+            --title "ChatGPT Archive Exporter $VERSION" \
+            --notes "Source and unsigned browser packages for $GITHUB_SHA. Firefox requires Mozilla signing for permanent installation."

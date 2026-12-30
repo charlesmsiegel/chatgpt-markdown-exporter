@@ -64,7 +64,9 @@ Install locked dependencies with pnpm. Run type checking, lint, Vitest and a bui
 
 ## Release process
 
-A release request covers a version bump, matching tag and draft GitHub release. Leave publication for manual review. Commit the package version on master before pushing the matching v-prefixed tag. The draft workflow checks the version, runs the checks and attaches the builds. Publishing the draft triggers the submission workflow, which rebuilds the packages. Check store identities and credentials for this fork before publication.
+Prepare a draft for manual review. The GitHub release workflow runs on a version tag, a manual dispatch, or changes to package.json or the workflow on master. It packages the full source tree, Chrome and Firefox ZIPs and SHA-256 checksums. Use a new version for changed artifacts. Publishing a GitHub release does not submit packages to browser stores.
+
+## Store configuration for separate manual submission
 
 Firefox submission uses AMO_JWT_ISSUER and AMO_JWT_SECRET. Chrome staged submission requires CHROME_EXTENSION_ID, CHROME_PUBLISHER_ID, CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL and CHROME_SERVICE_ACCOUNT_PRIVATE_KEY. Missing Chrome settings skip that submission. The publisher UUID identifies the publisher in API v2. Grant the service account access through the developer dashboard. Keep credentials outside the repository. Store the raw multiline PEM from jq -r .private_key in the private-key secret. A JSON string or base64-encoded service account file will fail to decode.
 

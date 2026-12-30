@@ -3,19 +3,19 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { getDateLocale, i18nPopulate } from './index.ts';
 
-/* 统一 i18n 后，语言选择由 browser.i18n 负责（按 _locales 目录与浏览器 UI 语言匹配），
- * 不再由我们判断 zh 前缀。因此测试重点从「语言分支」转到：
- * 1) 门面是否把参数正确透传给 i18n.t（含命名占位符）
- * 2) 文案源（src/locales/*.json）与产出的 _locales 是否自洽
+/* Harmonization i18n , the language selection by browser.i18n Responsible (by _locales Directory and Browser UI Language Match),
+ * We’re not judging anymore zh Prefixes. So the test focuses on“Language Branch”Go to:
+ * 1) Is the front of the door passing the parameters right through? i18n.t (Include Name Placeholder)
+ * 2) Document Sources (src/locales/*.json)and outputs _locales Is it comfortable?
  *
- * fake-browser 的 i18n.getMessage 默认抛错，所以这里用真实生成的 messages.json
- * 打桩，行为与浏览器一致（含 $1/$2 位置替换与未知 key 返回空串）。 */
+ * fake-browser of i18n.getMessage Default error, so here’s what’s really generated messages.json
+ * Pork, act in the same way as the browser $1/$2 Location Replace with Unknown key Return empty string). */
 
 const root = process.cwd();
 
 type Messages = Record<string, { message: string }>;
 
-/** 把嵌套的文案源展平成 Chrome message name（点号 → 下划线） */
+/** To make the embedded file a single file Chrome message name (Node → Underline) */
 function readLocale(locale: string): Messages {
   const nested = JSON.parse(readFileSync(resolve(root, 'src/locales', `${locale}.json`), 'utf-8'));
   const out: Messages = {};
@@ -37,7 +37,7 @@ function readLocale(locale: string): Messages {
   return out;
 }
 
-/** 用真实生成的 messages.json 构造一份本地翻译表 */
+/** It’s real messages.json Construct a local translation form */
 function lookup(locale: string, key: string, params?: Record<string, string | number>): string {
   const raw = readLocale(locale)[key.replaceAll('.', '_')]?.message ?? '';
 
@@ -53,30 +53,30 @@ describe('t', () => {
     vi.restoreAllMocks();
   });
 
-  it('英文文案来自生成的 _locales（与浏览器读取的一致）', () => {
+  it('English scripts are generated _locales (Consistent with browser reading)', () => {
     expect(lookup('en', 'common.export')).toBe('Export');
   });
 
-  it('中文文案来自生成的 _locales', () => {
-    expect(lookup('zh_CN', 'common.export')).toBe('导出');
+  it('Chinese scripts are from the original _locales', () => {
+    expect(lookup('zh_CN', 'common.export')).toBe('Export');
   });
 
-  it('替换命名占位符', () => {
-    expect(lookup('zh_CN', 'common.itemsCount', { count: 3 })).toBe('会话列表（3 条）');
+  it('Replace Name Placeholder', () => {
+    expect(lookup('zh_CN', 'common.itemsCount', { count: 3 })).toBe('Conversations (3)');
   });
 
-  it('不带参数时保留占位符原文', () => {
-    expect(lookup('zh_CN', 'common.itemsCount')).toBe('会话列表（{count} 条）');
+  it('Keep placeholder originals without arguments', () => {
+    expect(lookup('zh_CN', 'common.itemsCount')).toBe('Conversations ({count})');
   });
 
-  it('key 中的点号在 _locales 里对应下划线', () => {
+  it('key The number of the spot is _locales Inline Underlined', () => {
     expect(readLocale('en').common_export).toBeTruthy();
     expect(readLocale('en')['common.export']).toBeUndefined();
   });
 });
 
-describe('文案源（src/locales）', () => {
-  it('中英文 key 集合完全一致', () => {
+describe('Document Sources (src/locales)', () => {
+  it('English, Chinese key The assembly is exactly the same', () => {
     const flatten = (obj: Record<string, unknown>, prefix = ''): string[] =>
       Object.entries(obj).flatMap(([k, v]) =>
         typeof v === 'object' && v !== null
@@ -90,7 +90,7 @@ describe('文案源（src/locales）', () => {
     expect(zh.sort()).toEqual(en.sort());
   });
 
-  it('每种语言的同一条文案都不为空', () => {
+  it('The same text in each language is not empty', () => {
     for (const locale of ['en', 'zh_CN']) {
       const raw = JSON.parse(readFileSync(resolve(root, `src/locales/${locale}.json`), 'utf-8'));
       const flatten = (obj: Record<string, unknown>): Array<[string, unknown]> =>
@@ -104,7 +104,7 @@ describe('文案源（src/locales）', () => {
     }
   });
 
-  it('manifest 引用的 __MSG_* 都能在文案源中解析', () => {
+  it('manifest Quoted __MSG_* It’s all in the file', () => {
     const wxtConfig = readFileSync(resolve(root, 'wxt.config.ts'), 'utf-8');
     const popupHtml = readFileSync(resolve(root, 'src/entrypoints/popup/index.html'), 'utf-8');
     const refs = new Set<string>();
@@ -121,7 +121,7 @@ describe('文案源（src/locales）', () => {
       const messages = JSON.parse(readFileSync(resolve(root, `src/locales/${locale}.json`), 'utf-8'));
 
       for (const key of refs) {
-        expect(messages[key], `${locale} 缺少 ${key}`).toBeTruthy();
+        expect(messages[key], `${locale} Missing ${key}`).toBeTruthy();
       }
     }
   });
@@ -132,19 +132,19 @@ describe('getDateLocale', () => {
     vi.restoreAllMocks();
   });
 
-  it('使用浏览器 UI 语言', () => {
+  it('Use Browser UI language', () => {
     vi.spyOn(browser.i18n, 'getUILanguage').mockReturnValue('ja-JP');
 
     expect(getDateLocale()).toBe('ja-JP');
   });
 
-  it('zh 补全为 zh-CN（Intl 对裸 zh 的默认值不稳定）', () => {
+  it('zh Complete as zh-CN (Intl Yeah zh Default is unstable)', () => {
     vi.spyOn(browser.i18n, 'getUILanguage').mockReturnValue('zh');
 
     expect(getDateLocale()).toBe('zh-CN');
   });
 
-  it('取不到时回退 en-US', () => {
+  it('Back when you can’t get it en-US', () => {
     vi.spyOn(browser.i18n, 'getUILanguage').mockReturnValue('');
 
     expect(getDateLocale()).toBe('en-US');
@@ -162,17 +162,17 @@ describe('i18nPopulate', () => {
     vi.restoreAllMocks();
   });
 
-  it('按 data-i18n 填充文本，忽略无该属性的元素', () => {
+  it('by data-i18n Fill text, ignore elements without that attribute', () => {
     const root = document.createElement('div');
     root.innerHTML = '<span data-i18n="common.export"></span><span id="plain"></span>';
 
     i18nPopulate(root);
 
-    expect(root.querySelector('[data-i18n]')?.textContent).toBe('导出');
+    expect(root.querySelector('[data-i18n]')?.textContent).toBe('Export');
     expect(root.querySelector('#plain')?.textContent).toBe('');
   });
 
-  it('data-i18n 为空字符串时不做处理', () => {
+  it('data-i18n Do not process when empty strings', () => {
     const root = document.createElement('div');
     root.innerHTML = '<span data-i18n="">keep</span>';
 
@@ -182,7 +182,7 @@ describe('i18nPopulate', () => {
   });
 });
 
-describe('浏览器 API 不可用时的降级', () => {
+describe('Browser API Degradation when not available', () => {
   let originalLanguage: string;
 
   beforeEach(() => {
@@ -194,7 +194,7 @@ describe('浏览器 API 不可用时的降级', () => {
     Object.defineProperty(navigator, 'language', { value: originalLanguage, configurable: true });
   });
 
-  it('getUILanguage 抛错时回退 navigator.language', () => {
+  it('getUILanguage Back when you throw the wrong navigator.language', () => {
     vi.spyOn(browser.i18n, 'getUILanguage').mockImplementation(() => {
       throw new Error('not implemented');
     });

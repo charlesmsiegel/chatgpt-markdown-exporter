@@ -160,9 +160,9 @@ function createEndOfCentralDirectoryRecord(
   centralDirectorySize: number,
   centralDirectoryOffset: number,
 ): Uint8Array {
-  ensureZipEntrySize(entryCount, 0xffff, 'ZIP 文件数量超过格式限制。');
-  ensureZipEntrySize(centralDirectorySize, 0xffffffff, 'ZIP 目录过大。');
-  ensureZipEntrySize(centralDirectoryOffset, 0xffffffff, 'ZIP 内容过大。');
+  ensureZipEntrySize(entryCount, 0xffff, 'ZIP entry count exceeds format limit.');
+  ensureZipEntrySize(centralDirectorySize, 0xffffffff, 'ZIP directory is too large.');
+  ensureZipEntrySize(centralDirectoryOffset, 0xffffffff, 'ZIP contents exceed the size limit.');
 
   const { bytes, view } = createByteBuffer(22);
 
@@ -192,8 +192,8 @@ export function buildZipBuffer(files: ZipFileEntry[]): ArrayBuffer {
     const fileNameBytes = encoder.encode(file.path);
     const contentBytes = file.content;
 
-    ensureZipEntrySize(fileNameBytes.length, 0xffff, `ZIP 文件名过长：${file.path}`);
-    ensureZipEntrySize(contentBytes.length, 0xffffffff, `ZIP 文件过大：${file.path}`);
+    ensureZipEntrySize(fileNameBytes.length, 0xffff, `ZIP filename too long: ${file.path}`);
+    ensureZipEntrySize(contentBytes.length, 0xffffffff, `ZIP file too large: ${file.path}`);
 
     const crc32 = computeCrc32(contentBytes);
     const dosTime = toDosTime(file.mtime);

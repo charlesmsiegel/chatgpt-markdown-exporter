@@ -1,6 +1,6 @@
 version: 2
 updates:
-  # 依赖：package.json + pnpm-lock.yaml（Dependabot 的 npm 生态同时支持 pnpm）
+  # Dependency: package.json + pnpm-lock.yaml (Dependabot of npm Ecology supports it as well pnpm)
   - package-ecosystem: 'npm'
     directory: '/'
     schedule:
@@ -9,14 +9,14 @@ updates:
       prefix: 'chore(deps)'
       prefix-development: 'chore(deps-dev)'
     groups:
-      # 非破坏性更新合并成一个 PR，major 仍逐个单开，便于单独评审
+      # Non-destructive updates merged into one PR, major Still separate, so that they can be assessed separately
       npm-minor-patch:
         applies-to: version-updates
         update-types:
           - 'minor'
           - 'patch'
 
-  # 依赖：.github/workflows 中使用的 GitHub Actions
+  # Dependency: .github/workflows Used GitHub Actions
   - package-ecosystem: 'github-actions'
     directory: '/'
     schedule:

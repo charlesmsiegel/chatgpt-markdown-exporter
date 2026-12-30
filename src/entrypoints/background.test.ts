@@ -1,14 +1,14 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { fakeBrowser } from '@webext-core/fake-browser';
 
-/* background 是消息路由与下载的唯一出口，测试重点是：
- * 1) 下载参数（url / filename / saveAs / conflictAction）与大小限制
- * 2) 下载失败必须回传 {ok:false}，不能静默成功
- * 3) popup 请求经 tabs.sendMessage 转发，异常转成 {ok:false}
- * 4) 安装时对已打开标签页的注入兜底
+/* background It’s the only way to get the message and download it. The test is focused on the right thing:
+ * 1) Download parameters (url / filename / saveAs / conflictAction)& Size Limit
+ * 2) Download failure must be returned {ok:false}, We can’t do it quietly
+ * 3) popup Request made tabs.sendMessage Forward, abnormally converted {ok:false}
+ * 4) Injection of open tabs at installation
  *
- * fake-browser 事件对象暴露 trigger()，可直接触发 onInstalled / onRemoved；
- * downloads.download 未实现，必须按用例赋值。 */
+ * fake-browser Subject Exposure trigger(), Directly triggerable onInstalled / onRemoved;
+ * downloads.download Not achieved, must be given a customary value. */
 
 type BackgroundModule = { default: () => void };
 
@@ -28,7 +28,7 @@ type DownloadChangeListener = (delta: { id: number; state?: { current?: string }
 
 let downloadChangeListeners: DownloadChangeListener[] = [];
 
-/** 启动 background 并返回给 downloads.download 注入的 spy */
+/** Start background And back to downloads.download Injecting spy */
 function start(downloadResult: number | (() => Promise<number>) = 1) {
   const download = vi.fn(
     typeof downloadResult === 'function'
@@ -38,9 +38,9 @@ function start(downloadResult: number | (() => Promise<number>) = 1) {
 
   fakeBrowser.downloads.download = download as never;
 
-  // fake-browser 未实现 downloads.onChanged（addListener 会抛错），
-  // 且其 trigger() 不会派发到 background 注册的监听器，
-  // 因此自行接管监听列表，以便断言 Object URL 是否被回收。
+  // fake-browser Not achieved downloads.onChanged (addListener It’s gonna be wrong),
+  // And trigger() It’s not going to send it background Registered listening devices,
+  // So take over the listening list on your own, so that you can assert it Object URL Recycled.
   downloadChangeListeners = [];
   const onChanged = fakeBrowser.downloads.onChanged as unknown as {
     addListener: (listener: DownloadChangeListener) => void;
@@ -59,24 +59,24 @@ function start(downloadResult: number | (() => Promise<number>) = 1) {
   return download;
 }
 
-/** 模拟浏览器完成下载，触发 background 注册的 onChanged 监听 */
+/** Simulate browser download, trigger background Registered onChanged Listening */
 function emitDownloadChanged(delta: { id: number; state?: { current?: string } }): void {
   for (const listener of [...downloadChangeListeners]) {
     listener(delta);
   }
 }
 
-/** 取出 downloads.download 首次调用的参数（mock 参数类型未知，集中在此处断言） */
+/** Checkout downloads.download Parameters for first call (mock Parameter type unknown, concentrated here) */
 function firstDownloadOptions(download: ReturnType<typeof vi.fn>): Record<string, unknown> {
   return (download.mock.calls as unknown as Array<[Record<string, unknown>]>)[0][0];
 }
 
-/** onInstalled 事件的触发参数 */
+/** onInstalled Trigger Parameters for Events */
 function installedDetails(): { reason: 'install'; temporary: boolean } {
   return { reason: 'install', temporary: false };
 }
 
-describe('background 下载消息', () => {
+describe('background Download Message', () => {
   beforeEach(() => {
     fakeBrowser.reset();
   });
@@ -86,7 +86,7 @@ describe('background 下载消息', () => {
     vi.restoreAllMocks();
   });
 
-  it('DOWNLOAD_MARKDOWN 成功时返回 ok，并使用 data URL 与 uniquify', async () => {
+  it('DOWNLOAD_MARKDOWN Return on success ok, and use data URL and uniquify', async () => {
     const download = start(1);
     (await loadBackground()).default();
 
@@ -112,7 +112,7 @@ describe('background 下载消息', () => {
     expect(options.conflictAction).toBe('uniquify');
   });
 
-  it('DOWNLOAD_MARKDOWN 参数非法时返回 ok:false 而不是 reject', async () => {
+  it('DOWNLOAD_MARKDOWN Return when parameter is illegal ok:false Not reject', async () => {
     const download = start();
     (await loadBackground()).default();
 
@@ -125,20 +125,20 @@ describe('background 下载消息', () => {
     expect(download).not.toHaveBeenCalled();
   });
 
-  it('内容超过 8MB 时拒绝下载', async () => {
+  it('More than content 64MB Download denied', async () => {
     const download = start();
     (await loadBackground()).default();
 
     const response = await browser.runtime.sendMessage({
       type: 'DOWNLOAD_MARKDOWN',
-      file: { filename: 'a.md', content: 'x'.repeat(8 * 1024 * 1024 + 1) },
+      file: { filename: 'a.md', content: 'x'.repeat(64 * 1024 * 1024 + 1) },
     });
 
     expect(response).toMatchObject({ ok: false });
     expect(download).not.toHaveBeenCalled();
   });
 
-  it('浏览器拒绝下载时把错误回传给调用方', async () => {
+  it('Sending error back to caller when browser refuses to download', async () => {
     start(async () => {
       throw new Error('download rejected');
     });
@@ -152,7 +152,7 @@ describe('background 下载消息', () => {
     expect(response).toEqual({ ok: false, error: 'download rejected' });
   });
 
-  it('DOWNLOAD_ZIP 参数非法时返回 ok:false', async () => {
+  it('DOWNLOAD_ZIP Return when parameter is illegal ok:false', async () => {
     const download = start();
     (await loadBackground()).default();
 
@@ -166,7 +166,7 @@ describe('background 下载消息', () => {
     expect(download).not.toHaveBeenCalled();
   });
 
-  it('DOWNLOAD_ZIP 条目非法时返回 ok:false', async () => {
+  it('DOWNLOAD_ZIP Return when entry is illegal ok:false', async () => {
     const download = start();
     (await loadBackground()).default();
 
@@ -180,7 +180,7 @@ describe('background 下载消息', () => {
     expect(download).not.toHaveBeenCalled();
   });
 
-  it('ZIP 文件列表为空时拒绝下载', async () => {
+  it('ZIP File list is empty and download is refused', async () => {
     const download = start();
     (await loadBackground()).default();
 
@@ -194,7 +194,7 @@ describe('background 下载消息', () => {
     expect(download).not.toHaveBeenCalled();
   });
 
-  it('ZIP 文件数正好 500 时放行', async () => {
+  it('ZIP The number of files is perfect 500 Time release', async () => {
     const download = start();
     (await loadBackground()).default();
 
@@ -211,7 +211,7 @@ describe('background 下载消息', () => {
     expect(download).toHaveBeenCalled();
   });
 
-  it('ZIP 文件数超过 500 时拒绝', async () => {
+  it('ZIP Number of files exceeded 500 Rejected', async () => {
     const download = start();
     (await loadBackground()).default();
 
@@ -228,21 +228,21 @@ describe('background 下载消息', () => {
     expect(download).not.toHaveBeenCalled();
   });
 
-  it('ZIP 内单个文本文件超过 8MB 时拒绝', async () => {
+  it('ZIP Inner and individual text files exceeding 64MB Rejected', async () => {
     const download = start();
     (await loadBackground()).default();
 
     const response = await browser.runtime.sendMessage({
       type: 'DOWNLOAD_ZIP',
       filename: 'a.zip',
-      files: [{ filename: 'big.md', content: 'x'.repeat(8 * 1024 * 1024 + 1) }],
+      files: [{ filename: 'big.md', content: 'x'.repeat(64 * 1024 * 1024 + 1) }],
     });
 
     expect(response).toMatchObject({ ok: false });
     expect(download).not.toHaveBeenCalled();
   });
 
-  it('ZIP 总大小超过 12MB 时拒绝（含 base64 资源估算）', async () => {
+  it('ZIP Total sizes above 256MB Rejected (included) base64 Resource estimates)', async () => {
     const download = start();
     (await loadBackground()).default();
 
@@ -252,8 +252,8 @@ describe('background 下载消息', () => {
       files: [{
         filename: 'a.png',
         content: '',
-        // base64 长度 × 0.75 ≈ 15MB，超过 12MB 上限
-        data: `data:image/png;base64,${'A'.repeat(20 * 1024 * 1024)}`,
+        // base64 Length × 0.75 ≈ 258MB, More than 256MB Upper limit
+        data: `data:image/png;base64,${'A'.repeat(344 * 1024 * 1024)}`,
       }],
     });
 
@@ -261,11 +261,11 @@ describe('background 下载消息', () => {
     expect(download).not.toHaveBeenCalled();
   });
 
-  it('ZIP 解出的 base64 估算大小不含 data URL 前缀', async () => {
+  it('ZIP Unsolved base64 Estimated size does not include data URL Prefix', async () => {
     const download = start();
     (await loadBackground()).default();
 
-    // 前缀本身不计入估算，13MB base64 → 约 9.75MB，应当通过
+    // Prefix itself is not included in the estimate, 13MB base64 → About 9.75MB, Should be adopted
     const response = await browser.runtime.sendMessage({
       type: 'DOWNLOAD_ZIP',
       filename: 'a.zip',
@@ -280,7 +280,7 @@ describe('background 下载消息', () => {
     expect(download).toHaveBeenCalledOnce();
   });
 
-  it('ZIP 下载成功时打包为压缩包并清理文件名', async () => {
+  it('ZIP Pack as compressed and clear filenames when download is successful', async () => {
     const download = start();
     (await loadBackground()).default();
 
@@ -297,11 +297,11 @@ describe('background 下载消息', () => {
     expect(options.url.startsWith('data:application/zip;base64,')).toBe(true);
   });
 
-  it('Firefox 使用 blob URL，并在下载完成通知到达后回收 Object URL', async () => {
+  it('Firefox use blob URL, And recover after the download has been completed Object URL', async () => {
     const download = start(7);
     (await loadBackground('Mozilla/5.0 Firefox/120.0')).default();
 
-    // Firefox 路径需要等下载完成事件才返回（对象 URL 必须等下载结束才能释放）
+    // Firefox Path needs to wait until the download is completed before returning (object) URL We’ll have to wait until the download is over)
     const pending = browser.runtime.sendMessage({
       type: 'DOWNLOAD_MARKDOWN',
       file: { filename: 'a.md', content: 'x' },
@@ -316,11 +316,11 @@ describe('background 下载消息', () => {
     emitDownloadChanged({ id: 7, state: { current: 'complete' } });
 
     await expect(pending).resolves.toEqual({ ok: true });
-    // 清理后监听器被移除，避免泄漏
+    // Clean up the wires and get rid of them
     expect(downloadChangeListeners).toHaveLength(0);
   });
 
-  it('Firefox 下载被中断时同样回收并返回成功（浏览器已接管文件）', async () => {
+  it('Firefox Recovering and returning successfully when download is interrupted (browser has taken over files))', async () => {
     const download = start(9);
     (await loadBackground('Mozilla/5.0 Firefox/120.0')).default();
 
@@ -336,7 +336,7 @@ describe('background 下载消息', () => {
     expect(downloadChangeListeners).toHaveLength(0);
   });
 
-  it('Firefox 其他下载 ID 的通知不影响当前下载', async () => {
+  it('Firefox Other downloads ID Notifier does not affect current downloads', async () => {
     const download = start(11);
     (await loadBackground('Mozilla/5.0 Firefox/120.0')).default();
 
@@ -352,7 +352,7 @@ describe('background 下载消息', () => {
     await expect(pending).resolves.toEqual({ ok: true });
   });
 
-  it('Firefox 下载被拒时同样回收 blob URL 并回传错误', async () => {
+  it('Firefox Recycles when downloads are rejected blob URL & Send back errors', async () => {
     start(async () => {
       throw new Error('rejected');
     });
@@ -366,7 +366,7 @@ describe('background 下载消息', () => {
     expect(response).toEqual({ ok: false, error: 'rejected' });
   });
 
-  it('非下载类消息不产生响应', async () => {
+  it('Non-download message does not generate response', async () => {
     start();
     (await loadBackground()).default();
 
@@ -376,7 +376,7 @@ describe('background 下载消息', () => {
   });
 });
 
-describe('background popup 转发', () => {
+describe('background popup Forward', () => {
   beforeEach(() => {
     fakeBrowser.reset();
   });
@@ -386,7 +386,7 @@ describe('background popup 转发', () => {
     vi.restoreAllMocks();
   });
 
-  it('没有 ChatGPT 标签页时返回错误', async () => {
+  it('No, I’m not ChatGPT Return error when tab', async () => {
     fakeBrowser.tabs.query = (async () => []) as never;
     (await loadBackground()).default();
 
@@ -395,7 +395,7 @@ describe('background popup 转发', () => {
     expect(response).toMatchObject({ ok: false });
   });
 
-  it('有标签页时把列表请求转发给 content script', async () => {
+  it('Forward list request to the tab if available content script', async () => {
     fakeBrowser.tabs.query = (async () => [{ id: 3 }]) as never;
     const send = vi.fn(async () => ({ ok: true, conversations: [] }));
     fakeBrowser.tabs.sendMessage = send as never;
@@ -415,7 +415,7 @@ describe('background popup 转发', () => {
     });
   });
 
-  it('content script 未就绪（PING 超时）时返回连接失败', async () => {
+  it('content script Not Ready (PING Backlink failed on timeout)', async () => {
     vi.useFakeTimers();
 
     try {
@@ -436,12 +436,12 @@ describe('background popup 转发', () => {
     }
   });
 
-  it('转发异常时返回通信失败错误', async () => {
+  it('Failed to return communication during forwarding anomaly', async () => {
     fakeBrowser.tabs.query = (async () => [{ id: 3 }]) as never;
     let calls = 0;
     fakeBrowser.tabs.sendMessage = (async () => {
       calls += 1;
-      // 第一次是 PING 探活，之后业务转发失败
+      // First time PING The mission, then the business goes down
       if (calls === 1) return { ok: true };
       throw new Error('boom');
     }) as never;
@@ -452,7 +452,7 @@ describe('background popup 转发', () => {
     expect(response).toMatchObject({ ok: false });
   });
 
-  it('导出请求转发 chatIds 与选项', async () => {
+  it('Export Request Forward chatIds and Options', async () => {
     fakeBrowser.tabs.query = (async () => [{ id: 3 }]) as never;
     const send = vi.fn(async () => ({ ok: true }));
     fakeBrowser.tabs.sendMessage = send as never;
@@ -478,7 +478,7 @@ describe('background popup 转发', () => {
     });
   });
 
-  it('把项目列表请求转发给 content script', async () => {
+  it('Forward list request to content script', async () => {
     const send = vi.fn(async () => ({ ok: true, projects: [{ id: 'g-p-a', name: 'A' }] }));
     fakeBrowser.tabs.sendMessage = send as never;
     (await loadBackground()).default();
@@ -489,7 +489,7 @@ describe('background popup 转发', () => {
     expect(response).toEqual({ ok: true, projects: [{ id: 'g-p-a', name: 'A' }] });
   });
 
-  it('转发项目会话列表请求时带上 projectId 与 cursor', async () => {
+  it('Take forward item session list requests when projectId and cursor', async () => {
     const send = vi.fn(async () => ({ ok: true, conversations: [] }));
     fakeBrowser.tabs.sendMessage = send as never;
     (await loadBackground()).default();
@@ -507,7 +507,7 @@ describe('background popup 转发', () => {
     }));
   });
 
-  it('转发导出请求时带上项目上下文', async () => {
+  it('Take the context of the item when forwarding export requests', async () => {
     const send = vi.fn(async () => ({ ok: true }));
     fakeBrowser.tabs.sendMessage = send as never;
     (await loadBackground()).default();
@@ -527,23 +527,23 @@ describe('background popup 转发', () => {
     }));
   });
 
-  it('已有就绪记录的标签页跳过 PING 探活', async () => {
+  it('Skip a already documented tab PING - The expedition', async () => {
     fakeBrowser.tabs.query = (async () => [{ id: 3 }]) as never;
     const send = vi.fn(async () => ({ ok: true, conversations: [] }));
     fakeBrowser.tabs.sendMessage = send as never;
     (await loadBackground()).default();
 
-    // 先建立一次就绪记录
+    // Create a pre-ready record
     await browser.runtime.sendMessage({ type: 'REQUEST_CONVERSATION_LIST' });
     send.mockClear();
 
     await browser.runtime.sendMessage({ type: 'REQUEST_CONVERSATION_LIST' });
 
-    // 第二次不应再发 PING
+    // The second one should not be sent again PING
     expect(send).toHaveBeenCalledTimes(1);
   });
 
-  it('标签页关闭后需要重新探活', async () => {
+  it('The tab closes and needs to be re-detected', async () => {
     fakeBrowser.tabs.query = (async () => [{ id: 3 }]) as never;
     const send = vi.fn(async () => ({ ok: true, conversations: [] }));
     fakeBrowser.tabs.sendMessage = send as never;
@@ -559,7 +559,7 @@ describe('background popup 转发', () => {
   });
 });
 
-describe('background 安装时注入', () => {
+describe('background Injection on installation', () => {
   beforeEach(() => {
     fakeBrowser.reset();
   });
@@ -569,7 +569,7 @@ describe('background 安装时注入', () => {
     vi.restoreAllMocks();
   });
 
-  it('content script 已就绪时不重复注入', async () => {
+  it('content script Do not re-injecte when ready', async () => {
     fakeBrowser.tabs.query = (async () => [{ id: 5 }]) as never;
     fakeBrowser.tabs.sendMessage = (async () => ({ ok: true })) as never;
     const inject = vi.fn(async () => []);
@@ -581,7 +581,7 @@ describe('background 安装时注入', () => {
     expect(inject).not.toHaveBeenCalled();
   });
 
-  it('探活失败时注入 content script', async () => {
+  it('Injection when a mission fails content script', async () => {
     fakeBrowser.tabs.query = (async () => [{ id: 5 }]) as never;
     fakeBrowser.tabs.sendMessage = (async () => {
       throw new Error('no receiver');
@@ -602,7 +602,7 @@ describe('background 安装时注入', () => {
     await triggered;
   }, 15_000);
 
-  it('注入失败只记录日志，不影响后续标签页', async () => {
+  it('The injection failed only with logs, without prejudice to the subsequent tab', async () => {
     fakeBrowser.tabs.query = (async () => [{ id: 5 }, { id: 6 }]) as never;
     fakeBrowser.tabs.sendMessage = (async () => {
       throw new Error('no receiver');
@@ -625,7 +625,7 @@ describe('background 安装时注入', () => {
     expect(consoleError).toHaveBeenCalled();
   }, 15_000);
 
-  it('标签页没有 id 时跳过', async () => {
+  it('Tab not available id Skip', async () => {
     fakeBrowser.tabs.query = (async () => [{ id: undefined }]) as never;
     const inject = vi.fn(async () => []);
     fakeBrowser.scripting.executeScript = inject as never;
@@ -636,7 +636,7 @@ describe('background 安装时注入', () => {
     expect(inject).not.toHaveBeenCalled();
   });
 
-  it('查询标签页本身失败时不抛异常', async () => {
+  it('Do not leave an anomaly when the query tab itself fails', async () => {
     fakeBrowser.tabs.query = (async () => {
       throw new Error('tabs unavailable');
     }) as never;

@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
-/* page.ts 全部依赖 location 与 DOMParser，用 stubGlobal 切换页面状态。
- * fetchShareConversationFromPage 覆盖 Next.js（__NEXT_DATA__）与 Remix（__remixContext）
- * 两条解析路径，它们是分享页导出的唯一数据来源。 */
+/* page.ts All dependent location and DOMParser, use stubGlobal Toggle Page Status.
+ * fetchShareConversationFromPage Overwrite Next.js (__NEXT_DATA__)and Remix (__remixContext)
+ * Two resolution paths, which are the only source of data exported from the shared page. */
 
 const ORIGINAL_LOCATION = window.location;
 
@@ -34,35 +34,35 @@ describe('getChatIdFromUrl', () => {
     void ORIGINAL_LOCATION;
   });
 
-  it('解析 /c/<id>', async () => {
+  it('Parsing /c/<id>', async () => {
     setUrl('https://chatgpt.com/c/abc-123');
     const { getChatIdFromUrl } = await loadPage();
 
     expect(getChatIdFromUrl()).toBe('abc-123');
   });
 
-  it('解析 /share/<id>', async () => {
+  it('Parsing /share/<id>', async () => {
     setUrl('https://chatgpt.com/share/share-1');
     const { getChatIdFromUrl } = await loadPage();
 
     expect(getChatIdFromUrl()).toBe('share-1');
   });
 
-  it('解析带团队前缀的 /g/<workspace>/c/<id>', async () => {
+  it('Parsing the prefix from the team /g/<workspace>/c/<id>', async () => {
     setUrl('https://chatgpt.com/g/my-team/c/team-chat-1');
     const { getChatIdFromUrl } = await loadPage();
 
     expect(getChatIdFromUrl()).toBe('team-chat-1');
   });
 
-  it('非会话页面返回 null', async () => {
+  it('Return non-session page null', async () => {
     setUrl('https://chatgpt.com/');
     const { getChatIdFromUrl } = await loadPage();
 
     expect(getChatIdFromUrl()).toBeNull();
   });
 
-  it('带查询串 / 尾随路径时仍取到 id', async () => {
+  it('Bring Query Threads / Removes after path id', async () => {
     setUrl('https://chatgpt.com/c/abc-123?model=gpt-4');
     const { getChatIdFromUrl } = await loadPage();
 
@@ -76,21 +76,21 @@ describe('isSharePage', () => {
     void ORIGINAL_LOCATION;
   });
 
-  it('分享页返回 true', async () => {
+  it('Share Page Return true', async () => {
     setUrl('https://chatgpt.com/share/share-1');
     const { isSharePage } = await loadPage();
 
     expect(isSharePage()).toBe(true);
   });
 
-  it('分享页的「继续对话」也算分享页', async () => {
+  it('Share Pages“Continuation of dialogue”It’s also a shared page', async () => {
     setUrl('https://chatgpt.com/share/share-1/continue');
     const { isSharePage } = await loadPage();
 
     expect(isSharePage()).toBe(true);
   });
 
-  it('普通会话页返回 false', async () => {
+  it('Normal Session Return false', async () => {
     setUrl('https://chatgpt.com/c/abc-123');
     const { isSharePage } = await loadPage();
 
@@ -108,7 +108,7 @@ describe('fetchShareConversationFromPage', () => {
     vi.restoreAllMocks();
   });
 
-  it('解析 __NEXT_DATA__ 中的会话数据', async () => {
+  it('Parsing __NEXT_DATA__ session data', async () => {
     const data = { title: 'From Next', mapping: {} };
     const html = `<html><body><script id="__NEXT_DATA__" type="application/json">${
       JSON.stringify({ props: { pageProps: { serverResponse: { data } } } })
@@ -120,7 +120,7 @@ describe('fetchShareConversationFromPage', () => {
     expect(await fetchShareConversationFromPage()).toEqual(data);
   });
 
-  it('解析 Remix 的 __remixContext', async () => {
+  it('Parsing Remix of __remixContext', async () => {
     const data = { title: 'From Remix', mapping: {} };
     const payload = {
       state: { loaderData: { 'routes/share.$shareId.($action)': { serverResponse: { data } } } },
@@ -135,7 +135,7 @@ describe('fetchShareConversationFromPage', () => {
     expect(await fetchShareConversationFromPage()).toEqual(data);
   });
 
-  it('__remixContext 内含字符串花括号时不误截断', async () => {
+  it('__remixContext Do not break by mistake when containing string brackets', async () => {
     const data = { title: 'Braces {in} string', mapping: {} };
     const payload = {
       marker: 'a } brace inside string',
@@ -151,21 +151,21 @@ describe('fetchShareConversationFromPage', () => {
     expect(await fetchShareConversationFromPage()).toEqual(data);
   });
 
-  it('响应非 2xx 时返回 null', async () => {
+  it('Response Africa 2xx Back on time null', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('nope', { status: 403 })));
     const { fetchShareConversationFromPage } = await loadPage();
 
     expect(await fetchShareConversationFromPage()).toBeNull();
   });
 
-  it('两种数据源都缺失时返回 null', async () => {
+  it('Returns when both data sources are missing null', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => htmlResponse('<html><body>nothing</body></html>')));
     const { fetchShareConversationFromPage } = await loadPage();
 
     expect(await fetchShareConversationFromPage()).toBeNull();
   });
 
-  it('__NEXT_DATA__ 中缺少 serverResponse 时返回 null', async () => {
+  it('__NEXT_DATA__ Missing serverResponse Back on time null', async () => {
     const html = `<html><body><script id="__NEXT_DATA__" type="application/json">${
       JSON.stringify({ props: { pageProps: {} } })
     }</script></body></html>`;
@@ -176,7 +176,7 @@ describe('fetchShareConversationFromPage', () => {
     expect(await fetchShareConversationFromPage()).toBeNull();
   });
 
-  it('__remixContext 存在但无对应 loaderData 时返回 null', async () => {
+  it('__remixContext There’s no match for it loaderData Back on time null', async () => {
     const html = '<html><body><script>window.__remixContext = {"state":{"loaderData":{}}};</script></body></html>';
 
     vi.stubGlobal('fetch', vi.fn(async () => htmlResponse(html)));
@@ -185,7 +185,7 @@ describe('fetchShareConversationFromPage', () => {
     expect(await fetchShareConversationFromPage()).toBeNull();
   });
 
-  it('__remixContext 赋值后没有对象起始符时返回 null', async () => {
+  it('__remixContext Return when value is given without object starter null', async () => {
     const html = '<html><body><script>window.__remixContext = null;</script></body></html>';
 
     vi.stubGlobal('fetch', vi.fn(async () => htmlResponse(html)));
@@ -194,7 +194,7 @@ describe('fetchShareConversationFromPage', () => {
     expect(await fetchShareConversationFromPage()).toBeNull();
   });
 
-  it('__remixContext 花括号不闭合时返回 null', async () => {
+  it('__remixContext Back when brackets are closed null', async () => {
     const html = '<html><body><script>window.__remixContext = {"state": {"loaderData": {</script></body></html>';
 
     vi.stubGlobal('fetch', vi.fn(async () => htmlResponse(html)));
@@ -203,7 +203,7 @@ describe('fetchShareConversationFromPage', () => {
     expect(await fetchShareConversationFromPage()).toBeNull();
   });
 
-  it('以 credentials: include 请求当前页面', async () => {
+  it('Here credentials: include Request Current Page', async () => {
     const fetchMock = vi.fn(async () => htmlResponse('<html></html>'));
     vi.stubGlobal('fetch', fetchMock);
     const { fetchShareConversationFromPage } = await loadPage();

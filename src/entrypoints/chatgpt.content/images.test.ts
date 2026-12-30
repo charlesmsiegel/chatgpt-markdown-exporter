@@ -2,11 +2,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { ApiConversation, ConversationNodeMessage } from '../../shared/chatgpt-types';
 import type { ImageFileEntry } from './images.ts';
 
-/* images.ts 负责把会话里的 sediment:// 资源换成 assets/ 文件名并下载为 base64。
- * 重点：
- * 1) 遍历范围（multimodal parts + aggregate_result 图片）
- * 2) 生成的文件名与 Markdown 内相对引用（.md 与 assets/ 同级）
- * 3) 单个资源失败不影响其余资源（Promise.allSettled） */
+/* images.ts I’m in charge of the session sediment:// Change resources to assets/ Filename and Download As base64.
+ * Focus:
+ * 1) Through the world (multimodal parts + aggregate_result image)
+ * 2) Generate filenames and Markdown Internal relative references (.md and assets/ Peer)
+ * 3) Failure of individual resources does not affect the rest (Promise.allSettled) */
 
 function setUrl(href: string): void {
   const url = new URL(href);
@@ -31,7 +31,7 @@ function jsonResponse(body: unknown, init: ResponseInit = {}): Response {
   });
 }
 
-// jsdom 的 Response(Blob) 不会保留 blob.type，用字符串正文 + content-type 头代替
+// jsdom of Response(Blob) I won’t keep it blob.type, Use string body text + content-type Head instead
 function imageBlobResponse(type = 'image/png'): Response {
   return new Response('fake-image-bytes', {
     status: 200,
@@ -43,7 +43,7 @@ function sessionResponse(): Response {
   return jsonResponse({ accessToken: 'token-1' });
 }
 
-/** 构造一次完成调用的 fetch mock：session → files download → 资源内容 */
+/** Construct once to complete the call fetch mock: session → files download → Resource content */
 function stubFetch(options: {
   downloadUrl?: string;
   mimeType?: string;
@@ -93,8 +93,8 @@ describe('resolveImagesAsFileRefs', () => {
   beforeEach(() => {
     setUrl('https://chatgpt.com/c/abc-123');
     document.cookie = '_account=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-    // 文件名使用递增 UUID，避免 mock 常量导致 generateAssetFilename 的
-    // do/while 去重循环永不退出
+    // Use file name incremental UUID, Avoid mock Constants cause generateAssetFilename of
+    // do/while To recycle and never quit
     let uuidSeed = 0;
     vi.spyOn(crypto, 'randomUUID').mockImplementation(
       () => `00000000-0000-4000-8000-${String(uuidSeed++).padStart(12, '0')}` as `${string}-${string}-${string}-${string}-${string}`,
@@ -106,11 +106,30 @@ describe('resolveImagesAsFileRefs', () => {
     vi.restoreAllMocks();
   });
 
-  it('没有资源时不产生任何请求或条目', async () => {
+  it('limits simultaneous asset downloads to four', async () => {
+    let pending = 0;
+    let peak = 0;
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url.endsWith('/session')) return sessionResponse();
+      if (url.includes('/files/')) return jsonResponse({ download_url: 'https://files.example.com/x' });
+      peak = Math.max(peak, ++pending);
+      await new Promise(resolve => setTimeout(resolve, 5));
+      pending--;
+      return imageBlobResponse();
+    });
+    const { resolveImagesAsFileRefs } = await loadImages();
+    const entries: ImageFileEntry[] = [];
+    const parts = Array.from({ length: 11 }, (_, i) => ({ content_type: 'image_asset_pointer', asset_pointer: 'sediment://' + i }));
+    await resolveImagesAsFileRefs(conversationWith([multimodalMessage(parts)]), entries);
+    expect(peak).toBe(4);
+    expect(entries).toHaveLength(11);
+  });
+
+  it('No request or entry when resources are not available', async () => {
     const fetchMock = stubFetch();
     const { resolveImagesAsFileRefs } = await loadImages();
     const entries: ImageFileEntry[] = [];
-    const conversation = conversationWith([multimodalMessage(['纯文本'])]);
+    const conversation = conversationWith([multimodalMessage(['Plain text'])]);
 
     await resolveImagesAsFileRefs(conversation, entries);
 
@@ -118,7 +137,7 @@ describe('resolveImagesAsFileRefs', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('把 sediment:// 指针替换为 assets/ 相对路径，并按前缀存放条目', async () => {
+  it('- Put it on sediment:// Replace Pointer with assets/ Relative path and prefixed entries', async () => {
     stubFetch();
     const { resolveImagesAsFileRefs } = await loadImages();
     const entries: ImageFileEntry[] = [];
@@ -140,7 +159,7 @@ describe('resolveImagesAsFileRefs', () => {
     ]);
   });
 
-  it('单会话（无前缀）时条目与引用都不带目录', async () => {
+  it('Undirective entries and references for single sessions (without prefix)', async () => {
     stubFetch();
     const { resolveImagesAsFileRefs } = await loadImages();
     const entries: ImageFileEntry[] = [];
@@ -157,7 +176,7 @@ describe('resolveImagesAsFileRefs', () => {
     expect(entries[0].filename).toBe('assets/00000000-0000-4000-8000-000000000000.png');
   });
 
-  it('按 MIME 选择扩展名（jpeg → jpg）', async () => {
+  it('by MIME Select Extension (jpeg → jpg)', async () => {
     stubFetch({ mimeType: 'image/jpeg' });
     const { resolveImagesAsFileRefs } = await loadImages();
     const entries: ImageFileEntry[] = [];
@@ -170,7 +189,7 @@ describe('resolveImagesAsFileRefs', () => {
     expect(entries[0].filename.endsWith('.jpg')).toBe(true);
   });
 
-  it('未知 MIME 回退 bin', async () => {
+  it('Unknown MIME Back up bin', async () => {
     stubFetch({ mimeType: 'application/x-unknown-thing' });
     const { resolveImagesAsFileRefs } = await loadImages();
     const entries: ImageFileEntry[] = [];
@@ -183,7 +202,7 @@ describe('resolveImagesAsFileRefs', () => {
     expect(entries[0].filename.endsWith('.bin')).toBe(true);
   });
 
-  it('处理 aggregate_result 中的图片并替换 image_url', async () => {
+  it('Processing aggregate_result , and replace the picture image_url', async () => {
     stubFetch();
     const { resolveImagesAsFileRefs } = await loadImages();
     const entries: ImageFileEntry[] = [];
@@ -209,7 +228,7 @@ describe('resolveImagesAsFileRefs', () => {
     expect(entries).toHaveLength(1);
   });
 
-  it('同一指针只下载一次并复用同一文件名', async () => {
+  it('The same pointer only downloads once and renames the same file', async () => {
     const fetchMock = stubFetch();
     const { resolveImagesAsFileRefs } = await loadImages();
     const entries: ImageFileEntry[] = [];
@@ -222,11 +241,11 @@ describe('resolveImagesAsFileRefs', () => {
     await resolveImagesAsFileRefs(conversation, entries);
 
     expect(entries).toHaveLength(1);
-    // session + files/download + 资源 各一次
+    // session + files/download + Resources Once each
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
-  it('多个不同指针生成不同文件名', async () => {
+  it('Multiple different fingers generate different filenames', async () => {
     stubFetch();
     const { resolveImagesAsFileRefs } = await loadImages();
     const entries: ImageFileEntry[] = [];
@@ -239,11 +258,11 @@ describe('resolveImagesAsFileRefs', () => {
 
     await resolveImagesAsFileRefs(conversation, entries);
 
-    // 两个文件名都必须出现，且互不相同（uuid mock 相同则第二次加后缀避免覆盖）
+    // Both file names must appear and be different (uuid mock The same with the second suffix avoid overlay)
     expect(entries.length).toBe(2);
   });
 
-  it('资源下载失败时跳过该条目并输出错误，不抛异常', async () => {
+  it('Skip and log a failed asset without throwing', async () => {
     stubFetch({ resourceStatus: 500 });
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { resolveImagesAsFileRefs } = await loadImages();
@@ -256,13 +275,13 @@ describe('resolveImagesAsFileRefs', () => {
 
     expect(entries).toEqual([]);
     expect(consoleError).toHaveBeenCalled();
-    // 引用保持原始指针，避免指向不存在的文件
+    // Quote to keep the original pointer and avoid pointing to non-existent files
     const message = conversation.mapping.n1.message as ConversationNodeMessage;
     const part = (message.content as { parts: Array<Record<string, unknown>> }).parts[0];
     expect(part.asset_pointer).toBe('sediment://bad');
   });
 
-  it('非 sediment:// 指针被忽略', async () => {
+  it('Not sediment:// Pointer ignored', async () => {
     stubFetch();
     const { resolveImagesAsFileRefs } = await loadImages();
     const entries: ImageFileEntry[] = [];
@@ -275,7 +294,7 @@ describe('resolveImagesAsFileRefs', () => {
     expect(entries).toEqual([]);
   });
 
-  it('content 缺失的节点被跳过（不抛异常）', async () => {
+  it('content Missing nodes are skipped (no anomaly is dropped))', async () => {
     stubFetch();
     const { resolveImagesAsFileRefs } = await loadImages();
     const entries: ImageFileEntry[] = [];
@@ -292,7 +311,7 @@ describe('resolveImagesAsFileRefs', () => {
     expect(entries).toEqual([]);
   });
 
-  it('请求 /files/<pointer>/download 时对指针做编码并去掉 sediment:// 前缀', async () => {
+  it('request /files/<pointer>/download And then you code the pointer and remove it sediment:// Prefix', async () => {
     const fetchMock = stubFetch();
     const { resolveImagesAsFileRefs } = await loadImages();
     const conversation = conversationWith([

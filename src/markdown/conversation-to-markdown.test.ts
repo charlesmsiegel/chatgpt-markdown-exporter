@@ -64,11 +64,11 @@ function createToolImageMessage(): ConversationNodeMessage {
   });
 }
 
-/** 主 fixture：user + assistant + system（应被过滤）+ tool 带图（应计入） */
+/** Lord fixture: user + assistant + system (Should be filtered)+ tool Annex (to be included in)) */
 function createFixture(): ConversationResult {
   return createConversation([
     createMessage('user', { content_type: 'text', parts: ['Hello world'] }),
-    createMessage('assistant', { content_type: 'text', parts: ['你好世界'] }),
+    createMessage('assistant', { content_type: 'text', parts: ['\u4f60\u597d\u4e16\u754c'] }),
     createMessage('system', { content_type: 'text', parts: ['system message'] }),
     createToolImageMessage(),
   ]);
@@ -78,20 +78,20 @@ const authorChatGPT = t('markdown.authorChatGPT');
 const authorUser = t('markdown.authorUser');
 const authorPlugin = t('markdown.authorPlugin');
 
-/** 主 fixture 的正文（normalize 后无 4+ 连续换行，与原始一致） */
+/** Lord fixture Text (normalize Not after 4+ Line-to-line line-to-line, same as original) */
 const expectedBody = [
   '---',
   `## ${authorUser}`,
   'Hello world',
   '---',
   `## ${authorChatGPT}`,
-  '你好世界',
+  '\u4f60\u597d\u4e16\u754c',
   '---',
   `## ${authorPlugin} (test)`,
   '![image](https://example.com/img.png)',
 ].join('\n\n');
 
-/** 提取 frontmatter 字段（不含 --- 分隔行） */
+/** Extract frontmatter Fields (excluding --- Split Lines) */
 function extractFrontmatter(output: string): Record<string, string> {
   const lines = output.split('\n');
   const fields: Record<string, string> = {};
@@ -103,7 +103,7 @@ function extractFrontmatter(output: string): Record<string, string> {
   return fields;
 }
 
-/** 提取 frontmatter 之后的正文（即统计对象，不含 # title 行） */
+/** Extract frontmatter Subsequent body (i.e., objects not included in the statistics) # title Okay) */
 function extractBody(output: string): string {
   const bodyStart = output.indexOf('# ');
   return output.slice(output.indexOf('\n', bodyStart) + 1).replace(/^\n/, '');
@@ -165,8 +165,8 @@ describe('conversationToMarkdown frontmatter stats', () => {
 
   it('keeps message_count unchanged when fenced blocks are enabled', () => {
     const conversation = createConversation([
-      createMessage('user', { content_type: 'text', parts: ['问题'] }),
-      createMessage('assistant', { content_type: 'text', parts: ['答案'] }),
+      createMessage('user', { content_type: 'text', parts: ['Problem'] }),
+      createMessage('assistant', { content_type: 'text', parts: ['Answer'] }),
     ]);
 
     const plain = conversationToMarkdown(conversation, baseOptions, metadata);
@@ -179,26 +179,26 @@ describe('conversationToMarkdown frontmatter stats', () => {
     expect(extractFrontmatter(fenced).message_count).toBe('2');
     expect(extractFrontmatter(fenced).message_count)
       .toBe(extractFrontmatter(plain).message_count);
-    // 正文形态确实换了，否则这条用例会因为两边都没围栏而"通过"
+    // The official form is changed, or this will be the case because there’s no fence on either side"via"
     expect(extractBody(fenced)).toContain('```text');
     expect(extractBody(plain)).not.toContain('```text');
   });
 
-  it('项目导出时 frontmatter 写出 project 与 project_id', () => {
+  it('When exporting frontmatter Write project and project_id', () => {
     const output = conversationToMarkdown(
       createConversation([createMessage('user', { content_type: 'text', parts: ['hi'] })]),
       baseOptions,
-      { ...metadata, project: { id: 'g-p-aaa', name: '研究 "A"' } },
+      { ...metadata, project: { id: 'g-p-aaa', name: 'Research "A"' } },
     );
 
-    expect(output).toContain('project: "研究 \\"A\\""');
+    expect(output).toContain('project: "Research \\"A\\""');
     expect(output).toContain('project_id: "g-p-aaa"');
-    // 位置：紧跟 source，位于 model 之前
+    // Location: Stay close source, is located in model Before
     expect(output.indexOf('project:')).toBeGreaterThan(output.indexOf('source:'));
     expect(output.indexOf('project:')).toBeLessThan(output.indexOf('model:'));
   });
 
-  it('非项目导出不出现 project 字段', () => {
+  it('Non-project export does not occur project field', () => {
     const output = conversationToMarkdown(createFixture(), baseOptions, metadata);
 
     expect(output).not.toContain('project:');
@@ -226,8 +226,8 @@ describe('conversationToMarkdown frontmatter stats', () => {
 describe('conversationToMarkdown word counting', () => {
   it('counts a pure-Chinese conversation', () => {
     const conversation = createConversation([
-      createMessage('user', { content_type: 'text', parts: ['你好世界'] }),
-      createMessage('assistant', { content_type: 'text', parts: ['谢谢'] }),
+      createMessage('user', { content_type: 'text', parts: ['\u4f60\u597d\u4e16\u754c'] }),
+      createMessage('assistant', { content_type: 'text', parts: ['\u8c22\u8c22'] }),
     ]);
     const output = conversationToMarkdown(conversation, baseOptions, metadata);
     const body = extractBody(output);
@@ -250,8 +250,8 @@ describe('conversationToMarkdown word counting', () => {
 
   it('counts a mixed Chinese-English conversation', () => {
     const conversation = createConversation([
-      createMessage('user', { content_type: 'text', parts: ['Hello世界'] }),
-      createMessage('assistant', { content_type: 'text', parts: ['好的，let me check'] }),
+      createMessage('user', { content_type: 'text', parts: ['Hello\u4e16\u754c'] }),
+      createMessage('assistant', { content_type: 'text', parts: ['\u597d\u7684\uff0clet me check'] }),
     ]);
     const output = conversationToMarkdown(conversation, baseOptions, metadata);
     const body = extractBody(output);

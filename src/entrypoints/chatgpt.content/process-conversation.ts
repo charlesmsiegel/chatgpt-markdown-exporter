@@ -60,8 +60,8 @@ function extractModel(mapping: Record<string, ConversationNode>) {
   let model = '';
 
   if (modelSlug) {
-    // 前缀匹配时必须回查映射值：旧实现直接把命中的 key 当成 model 输出，
-    // 导致 gpt-4-browsing-2024 之类的 slug 在 frontmatter 里显示为原始 key。
+    // The map value must be returned when prefix matches: old realizations directly hit the target key Consider it model output,
+    // Result gpt-4-browsing-2024 Something like that slug in frontmatter Show in original key.
     const prefixKey = Object.keys(MODEL_MAPPING).find(key => modelSlug.startsWith(key));
 
     model
@@ -134,8 +134,8 @@ function mergeContinuationNodes(nodes: ConversationNode[]): ConversationNode[] {
       }
     }
 
-    // 走到这里说明该节点既无法并入上一条，也不该被丢弃
-    // （旧实现会把“分段类型不符”的节点静默丢掉，导致导出丢消息）。
+    // It’s not possible to get the node into the last one, and it shouldn’t be abandoned
+    //  (Old realizations can throw out the nodes of ”unsatisfactory segment type” and lead to the release of the missing message).
     result.push(node);
   }
 

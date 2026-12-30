@@ -1,92 +1,92 @@
-# 技术方案：页内导出入口挂回工具栏（锚点链 + 自动重挂）
+# Technical scenario: Export entry to the toolbar (Occupation chain) on the page + Autoreset)
 
-- 状态：已实现
-- 关联 ADR：`docs/adr/2026-12-19-inline-entry-toolbar-mount.md`
-- 取代：`docs/dev/specs/inline-entry-floating-button.md`
-- 涉及模块：`src/entrypoints/chatgpt.content/current-export-button.ts`、`current-export-button.test.ts`
+- Status: Achieved
+- Association ADR: `docs/adr/2026-12-19-inline-entry-toolbar-mount.md`
+- Replace: `docs/dev/specs/inline-entry-floating-button.md`
+- Related to Modules: `src/entrypoints/chatgpt.content/current-export-button.ts`, `current-export-button.test.ts`
 
-## 1. 目标
+## 1. Goal
 
-页内「导出当前对话」按钮不再永久固定在右下角浮层，而是优先挂到会话页右上角「分享」按钮左侧（与原生工具栏图标按钮同款）；锚点失效时按级别降级，最差回到固定浮层。页面结构变化时自动重挂/移除。
+Page“Export Current Dialogue”Buttons are no longer permanently fixed to the lower right side of the float, but instead you will be given priority to the top right corner of the session page“Share”button (same as the original toolbar icon button); downgraded by level when the anchor fails, the worst returning to the fixed float. Auto-regulates when the page structure changes/Remove.
 
-## 2. 真机观测（2026-12-19，Chromium 159）
+## 2. Real observation (2026-12-19, Chromium 159)
 
-| 项 | 结果 |
+| Item | Result |
 |---|---|
-| `[data-app-shell-header-obstacle]`、`#conversation-header-actions` | 仍为 0（旧锚点未恢复） |
-| `[data-chat-share-button]` | 会话页 1 个（可见）；首页 / 项目页 / 空新聊天页 0 个 |
-| `[data-app-shell-main-titlebar]` | 首页、项目页、会话页都有；SPA 后 DOM 有 3 个副本（2 个 0×0 隐藏） |
-| 分享按钮位置 | 位于 `[data-app-shell-main-titlebar] .ms-auto` → `gap-toolbar-action` 按钮组内，36×36 圆形图标 |
-| 切会话 | 标题栏容器保留，分享按钮节点重建；旧页面副本变 0×0 保留在 DOM |
-| 窄屏 | 400px 视口下标题栏、分享按钮仍可见 |
-| 右下角浮层 | 1280 视口下与 composer 右侧「听写 / 语音」按钮重叠 |
+| `[data-app-shell-header-obstacle]`, `#conversation-header-actions` | Still 0 (Old anchor not restored) |
+| `[data-chat-share-button]` | Session Page 1 Number (visible); home page / Project Page / Empty Chat Page 0  |
+| `[data-app-shell-main-titlebar]` | Pages, items, session pages; SPA Back DOM has 3 A copy (2  0×0 Hide) |
+| Share button position | is located in `[data-app-shell-main-titlebar] .ms-auto` → `gap-toolbar-action` Button Group, 36×36 Circle Icon |
+| Cache Session | Title bar container retained, share button node rebuilt; old page copy changed 0×0 Keep on DOM |
+| Threadscreen | 400px The title bar, the sharing button is still visible at the mouth |
+| Lower Right Float | 1280  And look at the mouth  composer Right“Listen to and write / Voice”Button Overlay |
 
-## 3. 实现
+## 3. implementation
 
-### 3.1 锚点链
+### 3.1 Oscilloscope
 
 ```ts
 resolveMountTarget():
   1. findVisible('[data-chat-share-button]')?.parentElement
-     → { mode: 'toolbar', parent: 按钮组, before: 分享按钮 }
-  2. 若 getChatIdFromUrl() 为空 → { mode: 'none' }   // 首页 / 项目页 / 空新聊天页
+     → { mode: 'toolbar', parent: Button Group, before: Sharing button }
+  2. if getChatIdFromUrl() Empty → { mode: 'none' }   // Home Page / Project Page / Empty Chat Page
   3. findVisible('[data-app-shell-main-titlebar] .ms-auto')
-     → { mode: 'toolbar', parent: 按钮带, before: null }  // 追加到末尾
-  4. → { mode: 'floating' }  // body 右下角兜底
+     → { mode: 'toolbar', parent: Buttons, before: null }  // Add to End
+  4. → { mode: 'floating' }  // body Bottom right corner
 ```
 
-- 可见性：`getBoundingClientRect()` 宽高都 > 0（0×0 隐藏副本不算可见）
-- `reconcile()`：获取/创建按钮 → 按目标设置 `data-cgpt-mount` → 已就位不动，否则 `insertBefore` / `appendChild` / `remove`
-- 按钮创建一次，监听 `click`，`isTrusted` 为 true 时才调用当前导出回调
+- Visibility: `getBoundingClientRect()` width and height > 0 (0×0 Hidden copy is not visible)
+- `reconcile()`: Access/Create button → Set by Target `data-cgpt-mount` → You’re in position, or else `insertBefore` / `appendChild` / `remove`
+- Button created once, listening `click`, `isTrusted` as true , and then call the current export echo
 
-### 3.2 自动重挂
+### 3.2 Autoreset
 
-- `MutationObserver` 观察 `document.body`（`childList + subtree`）
-- 回调只调度 rAF（无 rAF 时 setTimeout 兜底），`reconcile()` 幂等：已就位时不写 DOM，不会自激
-- 清理函数（`mountCurrentExportButton` 返回值）断开观察器并清空回调
+- `MutationObserver` Observation `document.body` (`childList + subtree`)
+- Reconvert only schedule rAF (no rAF Time setTimeout Bottom of the pocket), `reconcile()`  Wait: don’t write when you’re in position  DOM, No self-absorption
+- Clean Function (`mountCurrentExportButton` Return value) Disconnect the monitor and clear the echo
 
-### 3.3 样式（自包含，两套模式）
+### 3.3 Styles (self-inclusion, two sets of modes))
 
-- 基础：`inline-flex`、`pointer-events: auto`、`font-family: inherit`
-- `[data-cgpt-mount="toolbar"]`：36×36、`border-radius: 9999px`、透明底、hover `--color-secondary-ghost-hover`（fallback 中性灰）、隐藏 `[data-cgpt-export-label]`
-- `[data-cgpt-mount="floating"]`：沿用原浮层样式（`position: fixed; right/bottom: 16px`、白色底、阴影、`@media (max-width: 639px)` 隐藏）
-- `:focus-visible` 沿用 outline；颜色优先取宿主 CSS 变量并带 fallback
+- Foundation: `inline-flex`, `pointer-events: auto`, `font-family: inherit`
+- `[data-cgpt-mount="toolbar"]`: 36×36, `border-radius: 9999px`, Transparency Bottom, hover `--color-secondary-ghost-hover` (fallback neutral ash, hidden `[data-cgpt-export-label]`
+- `[data-cgpt-mount="floating"]`: Follow the original float style (`position: fixed; right/bottom: 16px`, White bottom, shadows, `@media (max-width: 639px)` Hide)
+- `:focus-visible` Continue outline; Colours First Host CSS Variables and with fallback
 
-## 4. 测试
+## 4. test
 
-`current-export-button.test.ts` 覆盖：
+`current-export-button.test.ts` Overwrite:
 
-| 用例 | 断言 |
+| Example | The assertion |
 |---|---|
-| 会话页主锚点 | 按钮在分享按钮父组内、紧邻分享之前、`data-cgpt-mount="toolbar"` |
-| 可访问名称 | `aria-label` / `title` 非空，含文字标签与图标 |
-| 幂等 | 多次挂载只有一个按钮、一份样式、一个观察器 |
-| 隐藏副本 | 0×0 的分享按钮/按钮带被跳过，选择可见锚点 |
-| 降级 1 | 无分享按钮时挂到可见 `.ms-auto` 末尾 |
-| 降级 2 | 无锚点时挂 body 浮层，CSS 含两种模式与 `position: fixed` |
-| 非会话页 | 首页不显示按钮 |
-| SPA 切换 | `/` → 会话页自动挂载；锚点重建自动迁移；切回 `/` 自动移除 |
-| 样式自愈 | style 节点被清掉后重新挂载补注入 |
-| rAF 缺失 | setTimeout 兜底仍能重挂 |
-| 点击语义 | 可信点击触发回调、不可信点击忽略、重复挂载不重复监听 |
-| 清理 | 清理后观察器停止工作 |
+| Session Page Main anchor | Buttons before sharing parent groups, immediate sharing, `data-cgpt-mount="toolbar"` |
+| Accessible Name | `aria-label` / `title` Non-empty, with text labels and icons |
+| Wait | Mounting repeatedly only one button, one style, one observer |
+| Hide Copy | 0×0 Share button/Button belts jumped, selecting visible anchor |
+| Downgrade 1 | Hang to visible when no sharing button `.ms-auto` End |
+| Downgrade 2 | Hang up without anchor body Float, CSS It’s got two modes and `position: fixed` |
+| Non-session Page | Do not show buttons on the first page |
+| SPA Switch | `/` → Session pages automatically mounted; anchor reconstruction auto-move; cut back `/` Auto remove |
+| Style Self-healing | style Remount the node after it is cleared |
+| rAF Missing | setTimeout It’s still re-enacting |
+| Click Semantic | Credible click triggers back, implausible click ignores, repeats no repeat taps |
+| Cleaning | Post-cleaning monitor is down |
 
-## 5. 边界与风险
+## 5. Borders and risks
 
-| 场景 | 处理 |
+| scene | Processing |
 |---|---|
-| 分享页 `/share/*` | `getChatIdFromUrl()` 可识别为会话页；有分享按钮走主锚点，否则标题栏/浮层 |
-| 新聊天发送第一条消息后 | URL 变 `/c/...`、分享按钮出现 → 观察器自动挂载 |
-| 右下角被宿主控件占用 | 只在浮层兜底模式出现；工具栏模式不受影响 |
-| 宿主重建按钮组容器 | 观察器 rAF 后自动重挂至新容器 |
-| 多副本隐藏标题栏 | 所有锚点查询均过滤 0×0 元素 |
-| 移动端窄屏 | 工具栏图标不隐藏（400px 实测可容纳）；浮层模式沿用隐藏 |
+| Share Page `/share/*` | `getChatIdFromUrl()` Recognised as session page; share buttons to walk main anchor, otherwise title bar/Float |
+| After the first message from the new chat | URL Change `/c/...`, Share button appears → Automounter |
+| Lower right corner occupied by host control | Only surface in floor-drive mode; toolbar mode not affected |
+| Host Rebuild button group containers | Watcher rAF Auto-remount to new container after |
+| Multiple copies hide title bar | All anchor queries filtered 0×0 Elements |
+| Move Side Wing | Toolbar icons do not hide (400px Capable of being physically; float mode continues to be hidden |
 
-## 6. 运维：每日巡检
+## 6. Transport: daily inspection
 
-用 OpenCode 内置 automation 每天凌晨 04:30（Asia/Shanghai）启动一个 `developer` 子智能体做真机检查：
+use OpenCode Internal automation Every morning 04:30 (Asia/Shanghai)Start one `developer` Sub-intelligence body for real machine check:
 
-- 启动/复用 headless Chromium（加载 `dist/chrome-mv3`，使用本机 Chromium profile 的登录态）
-- 打开真实会话页，核对按钮挂载层级、位置、可见性、与 composer 无重叠
-- 若锚点或位置异常：更新锚点/样式并跑 `pnpm typecheck && pnpm lint && pnpm test`；无法确定时输出诊断供人工处理
-- 修复后自动 `git commit`（只提交本次巡检产生的改动，Conventional Commits 格式），不 push、不打 tag、不发版
+- Start/Reuse headless Chromium (Load `dist/chrome-mv3`, Use your machine Chromium profile _Other Organiser)
+- Opens the real session page, check buttons to mount levels, locations, visibility, and composer No overlap
+- If anchor or position is abnormal: update anchor/Styles and Run `pnpm typecheck && pnpm lint && pnpm test`; Output diagnostics for manual processing when not determined
+- Auto after fix `git commit` (Only the changes resulting from this inspection will be submitted, Conventional Commits Format) , No push, No, I won’t tag, No copy

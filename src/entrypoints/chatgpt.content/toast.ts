@@ -33,7 +33,7 @@ export function showToast(message: string, type: ToastType = 'info'): void {
 
   container.appendChild(toast);
 
-  void toast.offsetHeight; // 触发 reflow
+  void toast.offsetHeight; // Trigger reflow
   toast.style.opacity = '1';
   toast.style.transform = 'translateY(0)';
 

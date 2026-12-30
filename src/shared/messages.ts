@@ -21,9 +21,9 @@ export type RequestConversationListMessage = {
   type: 'REQUEST_CONVERSATION_LIST';
   offset?: number;
   limit?: number;
-  /** 存在则改走项目会话端点（`/gizmos/{id}/conversations`），偏移分页不适用 */
+  /** Existence and remove the item session peer (`/gizmos/{id}/conversations`), Offset Page Not Available */
   projectId?: string;
-  /** 项目会话端点是 cursor 分页；首屏留空，后续带上一页返回的不透明字符串 */
+  /** The session peer is cursor Page break;leaf screen empty, followed by a page returned with an opacity string */
   cursor?: string;
 };
 
@@ -37,16 +37,18 @@ export type RequestExportConversationsMessage = {
   includeFrontmatter: boolean;
   includeTimestamps: boolean;
   timestamp24h: boolean;
-  /** 每条消息渲染为围栏代码块，取代 `---` + `## 角色` */
+  /** Each message is republished as a fence code block, replaced by `---` + `## role ` */
   fenceMessages: boolean;
-  /** 项目导出：产物按项目建目录，并在 frontmatter 写入项目字段 */
+  images?: boolean;
+  raw?: boolean;
+  /** Project Export: Production is catalogued by project and frontmatter Writing to Project Fields */
   project?: {
     id: string;
     name: string;
   };
 };
 
-/** Content script 向 background 报到 */
+/** Content script In background Report to the station */
 export type ContentScriptReadyMessage = {
   type: 'CONTENT_SCRIPT_READY';
 };
@@ -76,9 +78,9 @@ export type ConversationListResponse = {
     gizmo_id?: string | null;
   }>;
   total?: number | null;
-  /** 项目模式下的下一页游标；null 表示没有更多 */
+  /** Next Page Cursor under Project Mode; null No more */
   cursor?: string | null;
-  /** 仅项目列表请求会填充 */
+  /** Only item list requests will be filled */
   projects?: Array<{ id: string; name: string }>;
 };
 
@@ -110,7 +112,7 @@ export function isRequestConversationListMessage(
 
   const message = value as RequestConversationListMessage;
 
-  // 可选字段一旦出现就必须是对的类型：它们会被直接拼进请求 URL
+  // The type of field that must be right once the optional fields appear: they will be inserted directly into the request URL
   if (message.projectId !== undefined && typeof message.projectId !== 'string') {
     return false;
   }
@@ -143,7 +145,7 @@ export function isRequestExportConversationsMessage(
     return true;
   }
 
-  // 项目上下文会决定产物目录与 frontmatter，字段残缺必须在这里拦住
+  // The context of the project will determine the product catalogue and the relationship between frontmatter, The gap must be stopped here
   return typeof project === 'object'
     && project !== null
     && typeof project.id === 'string'

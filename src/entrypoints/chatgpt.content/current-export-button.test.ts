@@ -1,13 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mountCurrentExportButton } from './current-export-button.ts';
 
-/* 页内入口的契约（ADR 2026-12-19-inline-entry-toolbar-mount）：
+/* The contract at the entry to the page (ADR 2026-12-19-inline-entry-toolbar-mount):
  *
- * 按钮优先挂在会话页右上角分享按钮的左侧（toolbar 模式），找不到锚点按
- * 标题栏按钮带 → 固定浮层降级；非会话页不显示。页面结构变化时由观察器自动重挂。
+ * Button First on the left of the top right-hand sharing button of the session page (toolbar Mode) No anchor pressed
+ * Title Bar Button → Fixed float down; non-session pages are not displayed. Page structure changes are automatically re-mounted by the monitor.
  *
- * 这里的宿主 DOM 只还原锚点依赖的最小结构（data 属性 + .ms-auto），
- * 不要锁死无关的 Tailwind 类名或 aria-label。 */
+ * The host here DOM Revert the smallest structure on which the anchors depend (data Properties + .ms-auto),
+ * Don’t lock it up. It’s not about the lockup Tailwind Class name or aria-label. */
 
 const BUTTON_ID = 'cgpt-export-current-button';
 const BUTTON_STYLE_ID = 'cgpt-export-current-button-style';
@@ -66,20 +66,20 @@ interface AnchorFixture {
   shareGroup: HTMLElement;
 }
 
-/* 还原 2026-12-19 真机结构的最小骨架：
- * header > [data-app-shell-main-titlebar] > (标题区, .ms-auto 按钮带 > 分享按钮组) */
+/* Revert 2026-12-19 The smallest skeleton of the real structure:
+ * header > [data-app-shell-main-titlebar] > (Title Area, .ms-auto Buttons > Share button group) */
 function appendShareAnchor(options: { visible?: boolean } = {}): AnchorFixture {
   const header = document.createElement('header');
 
   header.setAttribute('data-app-shell-titlebar', '');
   header.innerHTML = `
     <div data-app-shell-main-titlebar>
-      <div data-app-shell-page-header><h1>会话标题</h1></div>
+      <div data-app-shell-page-header><h1>Session Title</h1></div>
       <div class="ms-auto flex items-center gap-toolbar-action shrink-0">
-        <div class="pointer-events-auto"><button type="button">免费优惠</button></div>
+        <div class="pointer-events-auto"><button type="button">Free discount</button></div>
         <div class="pointer-events-auto">
           <div class="flex min-w-0 items-center gap-toolbar-action">
-            <button type="button" data-chat-share-button>分享</button>
+            <button type="button" data-chat-share-button>Share</button>
           </div>
         </div>
       </div>
@@ -126,7 +126,7 @@ describe('mountCurrentExportButton', () => {
     document.body.innerHTML = '';
     document.getElementById(BUTTON_STYLE_ID)?.remove();
     history.replaceState(null, '', '/');
-    // 观察器触发的收敛走 rAF；测试里让它同步执行，便于断言
+    // The monitor triggered the capture rAF; It’s a test to synchronize it, so it’s easy to say
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
       callback(0);
 
@@ -146,7 +146,7 @@ describe('mountCurrentExportButton', () => {
     history.replaceState(null, '', '/');
   });
 
-  it('会话页把按钮插到可见分享按钮左侧（toolbar 模式）', () => {
+  it('Conversation pages Insert buttons to the left of Visible Sharing buttons (toolbar Mode)', () => {
     history.replaceState(null, '', '/c/abc123');
 
     const { share, shareGroup } = appendShareAnchor();
@@ -160,7 +160,7 @@ describe('mountCurrentExportButton', () => {
     expect(document.querySelectorAll(`#${BUTTON_ID}`)).toHaveLength(1);
   });
 
-  it('按钮带可访问名称、title 提示，且包含文字标签供浮层模式使用', () => {
+  it('Buttonbelt Accessible Name, title prompt, and contain text labels for float mode', () => {
     history.replaceState(null, '', '/c/abc123');
     appendShareAnchor();
     mount();
@@ -168,12 +168,12 @@ describe('mountCurrentExportButton', () => {
     const label = button()?.getAttribute('aria-label');
 
     expect(label).toBeTruthy();
-    expect(button()?.title).toBe(label);
+    expect(button()?.title).toBe(label + ' (Shift-click for text only)');
     expect(button()?.querySelector('[data-cgpt-export-label]')?.textContent?.trim()).not.toBe('');
     expect(button()?.querySelector('svg')).not.toBeNull();
   });
 
-  it('重复挂载幂等：只有一个按钮、一份样式、一个观察器', () => {
+  it('Repeat mounted tacks, etc.: only one button, one style, one observer', () => {
     history.replaceState(null, '', '/c/abc123');
     appendShareAnchor();
 
@@ -198,15 +198,15 @@ describe('mountCurrentExportButton', () => {
     expect(button()?.dataset.cgptMount).toBe('toolbar');
   });
 
-  it('过滤 0×0 的隐藏标题栏副本，只挂到可见锚点', () => {
+  it('Filter 0×0 hidden title bar only to visible anchor', () => {
     history.replaceState(null, '', '/c/abc123');
 
-    // 先放一个隐藏副本（旧页面残留），DOM 顺序在可见锚点之前
+    // First, put a hidden copy (old page residue)), DOM Order before visible anchor
     const hiddenHeader = document.createElement('header');
 
     hiddenHeader.innerHTML = `
       <div data-app-shell-main-titlebar>
-        <div class="ms-auto"><button type="button" data-chat-share-button>隐藏分享</button></div>
+        <div class="ms-auto"><button type="button" data-chat-share-button>Hide Sharing</button></div>
       </div>
     `;
     document.body.appendChild(hiddenHeader);
@@ -221,10 +221,10 @@ describe('mountCurrentExportButton', () => {
     expect(hiddenHeader.contains(button())).toBe(false);
   });
 
-  it('会话页没有分享按钮时降级到可见标题栏按钮带末尾', () => {
+  it('Down to the end of the Visible Title Bar button belt when the session page does not share the button', () => {
     history.replaceState(null, '', '/c/abc123');
 
-    // 隐藏副本的按钮带也不能选
+    // You can’t choose the button belt for hidden copies
     const hidden = appendTitlebarOnly({ visible: false });
 
     makeInvisible(hidden.toolbar);
@@ -238,7 +238,7 @@ describe('mountCurrentExportButton', () => {
     expect(hidden.toolbar.contains(button())).toBe(false);
   });
 
-  it('会话页没有任何锚点时降级为右下角固定浮层', () => {
+  it('Decline to a right bottom fixed float when the session page does not have any anchor', () => {
     history.replaceState(null, '', '/c/abc123');
 
     mount();
@@ -255,7 +255,7 @@ describe('mountCurrentExportButton', () => {
     expect(css).toMatch(/bottom:\s*\d+px/);
   });
 
-  it('非会话页不显示按钮（即使标题栏按钮带可见）', () => {
+  it('No buttons shown on non-session pages (even if titlebar buttons are visible))', () => {
     history.replaceState(null, '', '/');
     appendTitlebarOnly();
 
@@ -264,7 +264,7 @@ describe('mountCurrentExportButton', () => {
     expect(button()).toBeNull();
   });
 
-  it('非会话页切到会话页后自动挂载', async () => {
+  it('Automount non-session pages after cut to session page', async () => {
     appendTitlebarOnly();
     mount();
 
@@ -279,13 +279,13 @@ describe('mountCurrentExportButton', () => {
     expect(button()?.dataset.cgptMount).toBe('toolbar');
   });
 
-  it('锚点随宿主重建后自动迁移，且复用同一个按钮', async () => {
+  it('The anchor will automatically move with the host reconstructed and re-use the same button', async () => {
     history.replaceState(null, '', '/c/abc123');
 
     const oldFixture = appendShareAnchor();
     const stop = mount();
 
-    // 先挂载一次，确保按钮已存在
+    // Mount once to make sure the buttons are already there
     expect(button()?.parentElement).toBe(oldFixture.shareGroup);
     expect(stop).toBeTypeOf('function');
 
@@ -299,7 +299,7 @@ describe('mountCurrentExportButton', () => {
     expect(document.querySelectorAll(`#${BUTTON_ID}`)).toHaveLength(1);
   });
 
-  it('切回非会话页后自动移除按钮', async () => {
+  it('Automatically remove buttons after cutting back non-session pages', async () => {
     history.replaceState(null, '', '/c/abc123');
     appendShareAnchor();
     mount();
@@ -313,7 +313,7 @@ describe('mountCurrentExportButton', () => {
     expect(button()).toBeNull();
   });
 
-  it('样式节点被宿主清掉后会补注入', () => {
+  it('Style nodes are filled with injections once they are cleared by the host', () => {
     history.replaceState(null, '', '/c/abc123');
     appendShareAnchor();
     mount();
@@ -327,7 +327,7 @@ describe('mountCurrentExportButton', () => {
     expect(document.querySelectorAll(`#${BUTTON_ID}`)).toHaveLength(1);
   });
 
-  it('requestAnimationFrame 缺失时用 setTimeout 兜底重挂', async () => {
+  it('requestAnimationFrame Use when missing setTimeout Rewind the bottom', async () => {
     vi.stubGlobal('requestAnimationFrame', undefined);
     appendTitlebarOnly();
     mount();
@@ -342,13 +342,13 @@ describe('mountCurrentExportButton', () => {
     expect(button()?.dataset.cgptMount).toBe('toolbar');
   });
 
-  it('点击按钮触发导出回调，非可信点击被忽略', () => {
+  it('Click on the button to trigger the export backshow, and untrustworthy clicks are ignored', () => {
     history.replaceState(null, '', '/c/abc123');
     appendShareAnchor();
 
     const onExport = vi.fn();
-    // jsdom 的 Event.isTrusted 是实例上不可配置的属性（恒为 false），
-    // 无法用真实事件模拟，改为捕获注册的 click 监听器后以可信事件直接调用。
+    // jsdom of Event.isTrusted is the insular attribute of the instance (consistent) false),
+    // Could not simulate a real event, replace it with a registered one click Direct call after listening to a credible event.
     const captured: Array<(event: Event) => void> = [];
     const originalAdd = HTMLButtonElement.prototype.addEventListener;
 
@@ -361,7 +361,7 @@ describe('mountCurrentExportButton', () => {
 
     mount(onExport);
 
-    // 重复挂载不会重复注册监听器
+    // Repeating mount does not duplicate registered listening devices
     mount(onExport);
     expect(captured).toHaveLength(1);
 
@@ -375,7 +375,7 @@ describe('mountCurrentExportButton', () => {
     expect(document.querySelectorAll(`#${BUTTON_ID}`)).toHaveLength(1);
   });
 
-  it('清理后观察器停止工作，且可信点击不再触发回调', async () => {
+  it('The monitor is not working after cleaning and credible clicks no longer trigger the echo', async () => {
     const onExport = vi.fn();
     const stop = mount(onExport);
 

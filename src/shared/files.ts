@@ -8,8 +8,8 @@ export type NamedTextFile = {
 
 export type NamedZipEntry = {
   filename: string;
-  content: string; // 文本内容（.md 文件）
-  data?: string; // base64 编码的二进制数据（图片等）
+  content: string; // Text Contents (.md File)
+  data?: string; // base64 Encoded binary data (photograms, etc.))
 };
 
 export function buildMarkdownFilename(
@@ -21,10 +21,10 @@ export function buildMarkdownFilename(
 }
 
 /**
- * 项目导出：ZIP 内按项目名建一层目录，Markdown 与 `assets/` 同层。
+ * Export of items: ZIP Create a directory by project name, Markdown and `assets/` Same Layer.
  *
- * 目录名不能是空串，否则会退化成 ZIP 根目录、与其它导出物混在一起；
- * 因此项目名为空（或清洗后为空）时回退项目 id。
+ * The directory name cannot be empty, or it will be degraded ZIP Root directory, mixed with other export items;
+ * So, items are called empty (or cleaned empty) and then back id.
  */
 export function buildProjectMarkdownFilename(
   project: Project,
@@ -35,22 +35,22 @@ export function buildProjectMarkdownFilename(
   return markdownPath(projectDirectoryName(project), title, chatId, date);
 }
 
-/** 项目 ZIP 文件名，与项目目录同名以便一眼对应 */
+/** Project ZIP File name, same as the project directory for one glance */
 export function buildProjectZipFilename(project: Project, date = new Date()): string {
   return `chatgpt-project-${projectDirectoryName(project)}-${fileStamp(date)}.zip`;
 }
 
 /**
- * 项目名的人类可读形态：去空白后为空则回退项目 id。
+ * Human-readable form of project name: empty after empty id.
  *
- * 产物目录、ZIP 名与 frontmatter 的 `project` 字段共用这一条规则 ——
- * 否则「目录叫 g-p-xxx、frontmatter 里是空串」这种自相矛盾的产物就会出现。
+ * Product Directory, ZIP Name and frontmatter of `project` Fields share this rule ——
+ * Otherwise“Directory name g-p-xxx, frontmatter There’s an empty string in there”This paradox is coming.
  */
 export function resolveProjectName(project: Project): string {
   return project.name.trim() || project.id;
 }
 
-/** 项目目录名：在人类可读名之上再做文件名清洗（`a/b:c` → `abc`） */
+/** Project Directory Name: Cleaning a file name after a human readable name (`a/b:c` → `abc`) */
 export function projectDirectoryName(project: Project): string {
   return sanitizeFilename(resolveProjectName(project)).trim() || project.id;
 }
@@ -147,7 +147,7 @@ function markdownPath(
   return `${directory}/${datePrefix}-${safeTitle || chatId}.md`;
 }
 
-/** ZIP 文件名的统一时间戳格式（冒号与点在文件名里非法） */
+/** ZIP Unified Time stamp format for filenames (fine and point in file names are illegal)) */
 function fileStamp(date: Date): string {
   return date.toISOString().replace(/[:.]/g, '-');
 }

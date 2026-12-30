@@ -119,6 +119,7 @@ export async function fetchApi<T>(
   init: RequestInit = {},
   retryUnauthorized = true,
 ): Promise<T> {
+  getApiUrl(); // Reject unsupported origins before accessing the session.
   const accessToken = await getAccessToken();
   const accountId = await getTeamAccountId(accessToken);
   const headers = new Headers(init.headers);
@@ -240,23 +241,23 @@ export async function fetchAllConversations(
   return items;
 }
 
-/* ---- 项目（snorlax gizmo） ---- */
+/* ---- Project (snorlax gizmo) ---- */
 
-/* sidebar 不传 limit 只返回 5 条；项目会话端点的 limit 上限是 50（超过返回 422），
- * 因此两个分页参数都是「显式写上」而不是依赖服务端默认值。 */
+/* sidebar No pass limit Only return 5 bars;from the item session peer limit The limit is 50 (Overtake return 422),
+ * So both page-segregation parameters are“On the graphic”, not rely on the service-end default. */
 const PROJECTS_PAGE_LIMIT = 50;
 const PROJECT_CONVERSATIONS_PAGE_LIMIT = 50;
 
 export type ProjectConversationPage = {
   items: ApiConversationItem[];
-  /** null = 没有下一页 */
+  /** null = No next page */
   cursor: string | null;
 };
 
 /**
- * 把两种时间表示统一成 epoch 秒：
- * 主会话列表是数字（可能带小数），项目会话列表是 ISO 8601 字符串。
- * 无法解析时返回 0，让调用方走「无时间信息」分支，而不是把 NaN 传下去。
+ * To give you two time-sizing epoch sec:
+ * Main session list is a number (possibly with decimals), and item session list is a ISO 8601 String.
+ * Return when Unable to Parser 0, Let the caller go“No time information”Branches, not platters NaN Pass it down.
  */
 export function toEpochSeconds(value: number | string | null | undefined): number {
   if (typeof value === 'number') {
@@ -273,17 +274,17 @@ export function toEpochSeconds(value: number | string | null | undefined): numbe
 }
 
 /**
- * 拉取全部项目。cursor 分页，`cursor` 为 null/缺失时结束。
+ * Draw All Items.cursor pagination, `cursor` as null/End of missing.
  *
- * 响应存在双层嵌套（`items[].gizmo.gizmo`）与单层（`items[].gizmo`）两种形态，
- * 且可能混入自定义 GPT —— 一律按 `g-p-` 前缀过滤，不依赖 `gizmo_type`
- * （该字段在会话对象上存在 `null` 与 `"snorlax"` 两种说法）。
+ * Response to double-layered nesting (`items[].gizmo.gizmo`)With Single Layer (`items[].gizmo`)Two forms,
+ * And it could be mixed into a custom GPT —— All of you `g-p-` Prefix filter, not dependent `gizmo_type`
+ *  (This field exists on the session object `null` and `"snorlax"` Two things).
  */
 export async function fetchProjects(): Promise<Project[]> {
   const projects: Project[] = [];
   const seenIds = new Set<string>();
   const seenCursors = new Set<string>();
-  // 首页必须不带 cursor：服务端会把它当不透明游标解码，`cursor=0` 直接返回 500
+  // First page must be left unloaded cursor: The service will decode it as an opacity tag, `cursor=0` Go straight back 500
   let cursor: string | null = null;
 
   for (;;) {
@@ -304,7 +305,7 @@ export async function fetchProjects(): Promise<Project[]> {
       });
     }
 
-    // cursor 重复出现说明服务端没有推进，继续跟只会无限请求同一页
+    // cursor Repeated presence indicates that the service has not advanced and continues to be on the same page as the limitless request
     if (!page.cursor || seenCursors.has(page.cursor) || items.length === 0) {
       break;
     }
@@ -319,9 +320,9 @@ export async function fetchProjects(): Promise<Project[]> {
 async function fetchProjectSidebarPage(cursor: string | null): Promise<ApiProjectSidebar> {
   const params = new URLSearchParams({
     owned_only: 'true',
-    /* 内嵌会话只会给最近 5 条，不构成完整列表，还会显著放大响应体。
-     * 反过来，带上这个参数时响应是双层 `items[].gizmo.gizmo`，
-     * 不带时是单层 `items[].gizmo` —— 所以解包必须两种都认。 */
+    /* Embedded sessions are only recent 5 Article, which does not constitute a complete list and significantly magnifies the response.
+     * In turn, the response when this parameter is in two layers `items[].gizmo.gizmo`,
+     * When not, it’s a single layer `items[].gizmo` —— So the package has to be unpacked in both ways. */
     conversations_per_gizmo: '0',
     limit: String(PROJECTS_PAGE_LIMIT),
   });
@@ -334,20 +335,20 @@ async function fetchProjectSidebarPage(cursor: string | null): Promise<ApiProjec
 }
 
 /**
- * 拉取某个项目的一页会话。
+ * Draw a page session on an item.
  *
- * 注意 `/conversations?gizmo_id=` 会被服务端**静默忽略**（返回全局列表且不报错），
- * 因此必须走这个专用端点。limit 固定 50；翻页由调用方带着 `cursor` 驱动。
+ * Attention `/conversations?gizmo_id=` Will be served**Quietly ignore** (Return global list without error),
+ * So we have to go to this special end.limit Fixed 50; Turn page with the caller `cursor` Driver.
  */
 export async function fetchProjectConversations(
   projectId: string,
   cursor?: string | null,
 ): Promise<ProjectConversationPage> {
-  /* 参数形状照抄 ChatGPT 前端自己发的请求（2026-11-25 从 Network 面板取到）：
+  /* Parameter Shape Copy ChatGPT Request for forward-end release (2026-11-25 from Network Panels Fetched):
    *   /gizmos/{id}/conversations?limit=5&owned_only=false
-   * 两条都不能改：
-   * - 首页不带 cursor —— 与 sidebar 同一类问题，`cursor=0` 会被当游标解码
-   * - `owned_only=false` —— 缺省或 true 时实测返回空列表（items: []） */
+   * I can’t change either:
+   * - Home Page Not cursor —— and sidebar The same type of issues, `cursor=0` They’ll be decoded as a wild sign
+   * - `owned_only=false` —— default or true Timescale Return empty list (items: []) */
   const params = new URLSearchParams({
     limit: String(PROJECT_CONVERSATIONS_PAGE_LIMIT),
     owned_only: 'false',
@@ -363,7 +364,7 @@ export async function fetchProjectConversations(
 
   return {
     items: (page.items ?? []).map(normalizeProjectConversation),
-    // 空串也算末页：调用方按 `cursor === null` 判断是否还有下一页
+    // Empty string is also the end page: Caller press `cursor === null` And to determine if there’s a next page
     cursor: page.cursor || null,
   };
 }
@@ -387,9 +388,9 @@ function normalizeProjectConversation(
     id: item.id,
     title: item.title,
     create_time: toEpochSeconds(item.create_time),
-    // update_time 是可选项：缺失就不补字段。补 0 会被当成「有时间但为 0 秒」
-    // 而非「没有时间」，调用方用 `?? create_time` 兜底即可。
-    // create_time 则必须给出数值，0 已由展示层处理成「无时间信息」。
+    // update_time is optional: missing does not fill fields 0 They’ll be taken as“There’s time but 0 sec”
+    // Not“There’s no time”, Caller `?? create_time` Just go under the cover.
+    // create_time , the value must be given, 0 Processed from the presentation layer“No time information”.
     ...(item.update_time == null
       ? {}
       : { update_time: toEpochSeconds(item.update_time) }),

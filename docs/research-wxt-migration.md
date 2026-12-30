@@ -1,106 +1,106 @@
-# 研究结论：使用 WXT 框架重构构建流程
+# Migrating the extension build to WXT
 
-## 目录
+## directory
 
-1. [研究结论摘要](#1-研究结论摘要)
-2. [背景与问题定义](#2-背景与问题定义)
-3. [研究方法](#3-研究方法)
-4. [WXT 框架全景](#4-wxt-框架全景)
-5. [当前项目分析](#5-当前项目分析)
-6. [迁移方案设计](#6-迁移方案设计)
-7. [对比分析](#7-对比分析)
-8. [反方观点与风险](#8-反方观点与风险)
-9. [迁移路线图](#9-迁移路线图)
-10. [参考来源](#10-参考来源)
+1. [Summary of findings](#1-Summary of findings)
+2. [Definition of background and issues](#2-Definition of background and issues)
+3. [Research methodology](#3-Research methodology)
+4. [WXT framework overview](#4-wxt-Frame Panorama)
+5. [Current project analysis](#5-Current project analysis)
+6. [Migration programme design](#6-Migration programme design)
+7. [Comparative analysis](#7-Comparative analysis)
+8. [Counter-arguments and risks](#8-Counter-arguments and risks)
+9. [Migration roadmap](#9-Migration roadmap)
+10. [Sources of reference](#10-Sources of reference)
 
 ---
 
-## 1. 研究结论摘要
+## 1. Summary of findings
 
-**WXT 框架可以完全替代当前手写的 Vite 构建 + 自定义打包脚本，且带来显著的开发体验提升。**
+**WXT frameworks can be completely replaced by current handwritten Vite Build + Custom pack scripts with significant development experience enhancement.**
 
-核心结论：
+Core conclusions:
 
-| 维度 | 结论 |
+| Dimensions | Conclusions |
 |------|------|
-| 可行性 | ✅ 100% 覆盖现有功能 |
-| 迁移成本 | 中等（约 1-2 天工作量） |
-| 风险等级 | 低（可逐步迁移，不破坏现有功能） |
-| 推荐度 | **强烈推荐** |
+| Feasibility | ✅ 100% Overwrite existing functionality |
+| Cost of relocation | Secondary (approximately) 1-2 Day workload) |
+| Risk level | Low (phased migration without disrupting existing functions)) |
+| Recommended | **Strongly recommended** |
 
-**关键收益：**
-- 消除 2 个自定义构建/打包脚本（~188 行）
-- 获得 HMR 热重载开发体验
-- WXT 内置跨浏览器打包（Chrome/Firefox）
-- 自动 manifest 生成，消除 `browser_specific_settings` 手工处理
-- 内置自动发布能力（`wxt submit`）
-- 社区活跃（9.2k+ stars，216+ contributors）
+**Key proceeds: **
+- Elimination 2 Custom Build/Packing the scripts (~188 Okay)
+- Access HMR Thermal heavy load development experience
+- WXT Internal Cross Browser Pack (Chrome/Firefox)
+- Automatic manifest Generate, eliminate `browser_specific_settings` Manual processing
+- Internal Autopublishing (`wxt submit`)
+- Community activity (9.2k+ stars, 216+ contributors)
 
 ---
 
-## 2. 背景与问题定义
+## 2. Definition of background and issues
 
-### 2.1 研究目标
+### 2.1 Research objectives
 
-评估将 `chatgpt-md-exporter` 浏览器扩展从当前的**自定义 Vite 构建流程**迁移到 **WXT 框架**的可行性、收益和风险。
+The assessment will `chatgpt-md-exporter` Browser Extension from the current**Custom Vite Build Process**Move To **WXT framework**Feasibility, benefits and risks.
 
-### 2.2 当前方案痛点
+### 2.2 The current scheme is painful
 
-当前项目使用手写构建脚本：
+The current project builds scripts by hand:
 
 ```
 scripts/
-├── build.mjs      # 90 行 - 3 个 entrypoint 的 Vite 顺序构建 + 静态文件复制
-└── package.mjs    # 98 行 - 自定义 ZIP 打包 + manifest 按浏览器调整
+├── build.mjs      # 90 Okay - 3  entrypoint of Vite Order Build + Static File Copy
+└── package.mjs    # 98 Okay - Custom ZIP Pack up + manifest By Browser
 
-package.json 脚本:
+package.json Script:
   dev  → node scripts/build.mjs --watch
   build → node scripts/build.mjs
   package:chrome/firefox → build + node scripts/package.mjs
 ```
 
-已知问题：
-- **无 HMR**：content script 和 popup 修改后需要手动 reload
-- **构建逻辑手写**：每个 entrypoint 单独配置，容易出错
-- **manifest 双重维护**：既有 `manifest.json` 源文件，又有 `scripts/package.mjs` 中按目标浏览器调整的逻辑
-- **无自动发布**：release workflow 使用 web-ext 手动发布
+Known problems:
+- **no HMR**: content script and popup Modified requires manual action reload
+- **Build Logical Handwritten**: Every one entrypoint Configure & & & & & & & & & & & & & & & & & & & & & & & & & & & & & & & & & & & & & & & & & & & & & & & & &
+- **manifest Dual maintenance**: Yes `manifest.json` Source file, again `scripts/package.mjs` Logic adjusted by target browser
+- **No Autopublishing**: release workflow use web-ext Manually release
 
-### 2.3 用户实际需求
+### 2.3 Actual needs of users
 
-"通用发布改造" 的核心是：**让项目能用一套工具链，自动处理多浏览器（Chrome/Firefox）的构建、打包、发布，去掉手写构建脚本。**
-
----
-
-## 3. 研究方法
-
-- **来源搜索**：WXT 官方文档 (wxt.dev)、GitHub (wxt-dev/wxt)、社区比较文章
-- **框架对比**：WXT vs Plasmo vs CRXJS 横向比较
-- **代码审查**：分析项目现有 3 个 entrypoint 的代码模式
-- **版本信息**：WXT v0.19+（截至 2026 年 7 月）
+"Generic release adaptation" The core is: **Allows the project to use a tool chain to autoprocess multiple browsers (Chrome/Firefox)build, pack, publish, remove the handwritten script.**
 
 ---
 
-## 4. WXT 框架全景
+## 3. Research methodology
 
-### 4.1 核心架构
+- **Source Search**: WXT Official documents (wxt.dev), GitHub (wxt-dev/wxt), Community comparison articles
+- **Frame comparison**: WXT vs Plasmo vs CRXJS Horizontal comparison
+- **Code Review**: Analysis of existing projects 3  entrypoint Code Mode
+- **Version Information**: WXT v0.19+ (As at 2026 Year 7 Month)
 
-WXT 是一个基于 Vite 的浏览器扩展框架，设计理念类似 Nuxt：
+---
+
+## 4. WXT framework overview
+
+### 4.1 Core structure
+
+WXT It’s based on Vite The browser extension, design of similar ideas Nuxt:
 
 ```
-特征矩阵:
-├── 基于 Vite（非 Parcel/Webpack）
-├── 文件即 entrypoint（entrypoints/ 目录约定）
-├── 自动 manifest 生成（从 entrypoint 配置推导）
-├── 框架无关（支持 React/Vue/Svelte/Solid/原生）
-├── HMR 开发服务器（自动打开浏览器加载扩展）
-├── 内置多浏览器打包（wxt zip / wxt zip -b firefox）
-├── 自动发布（wxt submit → Chrome Web Store / Firefox / Edge）
-└── 内置 i18n、storage、messaging 等常用模块
+Feature Matrix:
+├── Based on Vite (Not Parcel/Webpack)
+├── The file is entrypoint (entrypoints/ Directory engagement)
+├── Automatic manifest Generate (from entrypoint Configure Wizard)
+├── Frame not related (support) React/Vue/Svelte/Solid/Native)
+├── HMR Develop server (Auto-Open Browser Load Extension))
+├── Internal Multiple Browser Pack (wxt zip / wxt zip -b firefox)
+├── Autopublishing (wxt submit → Chrome Web Store / Firefox / Edge)
+└── Internal i18n, storage, messaging Common modules
 ```
 
-### 4.2 Entrypoint 映射
+### 4.2 Entrypoint Map
 
-| WXT Entrypoint 类型 | 文件名约定 | 对应本项目 |
+| WXT Entrypoint Type | File name engagement | Counteraction to this item |
 |---------------------|-----------|-----------|
 | Background | `entrypoints/background.ts` | `src/background.ts` |
 | Content Script | `entrypoints/{name}.content.ts` | `src/content/index.ts` |
@@ -108,76 +108,76 @@ WXT 是一个基于 Vite 的浏览器扩展框架，设计理念类似 Nuxt：
 | Unlisted Script | `entrypoints/{name}.ts` | — |
 | Unlisted Page | `entrypoints/{name}.html` | — |
 
-### 4.3 关键 API
+### 4.3 Chile API
 
 ```typescript
 // Background
 export default defineBackground(() => {
-  // 所有代码必须在 main 内部
+  // All codes must be in place main Internal
 });
 
 // Content Script
 export default defineContentScript({
   matches: ['https://chatgpt.com/*'],
   main(ctx: ContentScriptContext) {
-    // 所有运行时代码必须在 main 内部
+    // All running time codes must be main Internal
   },
 });
 
-// 浏览器 API: 使用 browser 全局（WXT 内置 polyfill，无需 webextension-polyfill）
+// Browser API: use browser Global (WXT Internal polyfill, No need webextension-polyfill)
 browser.runtime.sendMessage(...)
 browser.downloads.download(...)
 ```
 
-### 4.4 配置文件
+### 4.4 Profile
 
 ```typescript
 // wxt.config.ts
 import { defineConfig } from 'wxt';
 
 export default defineConfig({
-  srcDir: 'src',                    // 使用 src/ 目录
+  srcDir: 'src',                    // use src/ directory
   manifest: {
     name: '__MSG_extName__',
     description: '__MSG_extDescription__',
     default_locale: 'en',
     permissions: ['activeTab', 'downloads', 'scripting'],
     host_permissions: ['https://chatgpt.com/*', 'https://chat.openai.com/*'],
-    // browser_specific_settings 按目标浏览器自动处理
+    // browser_specific_settings Autoprocessing by target browser
   },
 });
 ```
 
 ---
 
-## 5. 当前项目分析
+## 5. Current project analysis
 
-### 5.1 关键文件清单
+### 5.1 List of key documents
 
-| 文件 | 角色 | 迁移影响 |
+| File | role | Impact of migration |
 |------|------|---------|
-| `src/background.ts` | Service Worker, 344 行 | ⚡ 大改 - 需包裹 `defineBackground()` |
-| `src/content/index.ts` | Content Script, 210 行 | ⚡ 大改 - 结构变化最大，需重构为 `defineContentScript` |
-| `src/content/*.ts` | Content Script 子模块 | ✅ 内部逻辑基本不变 |
-| `src/popup/index.ts` | Popup 逻辑, 332 行 | ⚡ 中改 - 需调整入口方式 |
-| `public/popup.html` | Popup HTML, 184 行 | ✅ 保留，移动到 entrypoints |
-| `src/i18n/index.ts` | 自定义 i18n | 🔶 可保留或迁移到 WXT i18n |
-| `src/shared/zip-core.ts` | ZIP 生成库 | ✅ 完全不变 |
-| `src/shared/zip.ts` | ZIP 浏览器包装 | ✅ 不变 |
-| `src/shared/files.ts` | 文件处理 | ✅ 不变 |
-| `src/shared/messages.ts` | 消息类型 | ✅ 不变 |
-| `src/markdown/` | Markdown 转换 | ✅ 不变 |
-| `scripts/build.mjs` | 构建脚本 | ✅ 删除 |
-| `scripts/package.mjs` | 打包脚本 | ✅ 删除 |
-| `manifest.json` | manifest | ✅ 内容移到 wxt.config.ts |
-| `.github/workflows/` | CI/CD | 🔶 简化 |
+| `src/background.ts` | Service Worker, 344 Okay | ⚡ - Big change - Package required `defineBackground()` |
+| `src/content/index.ts` | Content Script, 210 Okay | ⚡ - Big change - The most significant structural change is required to re-construct `defineContentScript` |
+| `src/content/*.ts` | Content Script Submodule | ✅ The internal logic is essentially unchanged |
+| `src/popup/index.ts` | Popup Logical, 332 Okay | ⚡ Change - The way of entry needs to be adjusted |
+| `public/popup.html` | Popup HTML, 184 Okay | ✅ Keep, move to entrypoints |
+| `src/i18n/index.ts` | Custom i18n | 🔶 Retainable or Moved to WXT i18n |
+| `src/shared/zip-core.ts` | ZIP Generating Library | ✅ It’s completely unchanged |
+| `src/shared/zip.ts` | ZIP Browser Pack | ✅ unchanged |
+| `src/shared/files.ts` | Documentation processing | ✅ unchanged |
+| `src/shared/messages.ts` | Message Type | ✅ unchanged |
+| `src/markdown/` | Markdown Convert | ✅ unchanged |
+| `scripts/build.mjs` | Build Script | ✅ Delete |
+| `scripts/package.mjs` | Packing the scripts | ✅ Delete |
+| `manifest.json` | manifest | ✅ Move Contents to wxt.config.ts |
+| `.github/workflows/` | CI/CD | 🔶 Simplified |
 
-### 5.2 content script 模式的关键差异
+### 5.2 content script Key differences in patterns
 
-当前 content script 在**模块顶层执行代码**：
+current content script in**Module top level execution code**:
 
 ```typescript
-// 当前 - 顶层执行
+// current - Top Level Execution
 import browser from 'webextension-polyfill';
 
 browser.runtime.sendMessage({ type: 'CONTENT_SCRIPT_READY' });
@@ -185,10 +185,10 @@ mountCurrentExportButton(handleExportCurrentConversation);
 browser.runtime.onMessage.addListener(...);
 ```
 
-WXT 要求所有运行时代码在 `main()` 内部：
+WXT Require all running time codes to be in `main()` Internal:
 
 ```typescript
-// WXT - main 内部
+// WXT - main Internal
 import { defineContentScript } from 'wxt';
 
 export default defineContentScript({
@@ -202,40 +202,40 @@ export default defineContentScript({
 });
 ```
 
-> 原因：WXT 在构建时需要静态分析 entrypoint 文件。顶层代码会在 Node.js 中执行。
+> Reason: WXT Static analysis required for construction entrypoint File. Top level code will be available Node.js Under implementation.
 
-### 5.3 webextension-polyfill 处理
+### 5.3 webextension-polyfill Processing
 
-WXT 内置了 `browser` 全局，无需 `webextension-polyfill`：
+WXT It’s built in `browser` Global, no need `webextension-polyfill`:
 
-- 所有 `import browser from 'webextension-polyfill'` → 删除该 import
-- 直接使用 `browser.*` 全局变量
-- 可以安全移除 `webextension-polyfill` 和 `@types/webextension-polyfill` 依赖
+- all `import browser from 'webextension-polyfill'` → Delete import
+- Direct Use `browser.*` Global Variables
+- Safely remove it `webextension-polyfill` and `@types/webextension-polyfill` Dependency
 
 ---
 
-## 6. 迁移方案设计
+## 6. Migration programme design
 
-### 6.1 项目结构变化
+### 6.1 Project structural change
 
 ```
-迁移前                               迁移后
-├── manifest.json                   ├── wxt.config.ts (新增)
+Before moving                               After Migration
+├── manifest.json                   ├── wxt.config.ts (Add)
 ├── scripts/                        ├── src/
-│   ├── build.mjs (删除)             │   ├── entrypoints/ (新增)
-│   └── package.mjs (删除)           │   │   ├── background.ts (从 src/ 移入)
-├── src/                             │   │   ├── chatgpt.content/ (从 src/content/ 移入)
-│   ├── background.ts (移入)          │   │   │   └── index.ts
-│   ├── content/ (移入)               │   │   └── popup/ (从 public/ + src/popup/ 合并)
-│   ├── popup/ (移入)                  │   │       ├── index.html
-│   ├── markdown/ (保留)              │   │       └── index.ts
-│   ├── i18n/ (保留或调整)            │   ├── markdown/ (不变)
-│   └── shared/ (保留)               │   ├── i18n/ (不变)
-├── public/                          │   └── shared/ (不变)
-│   ├── popup.html (移入 entrypoints) ├── public/
-│   └── icons/ (保留)                  │   └── icons/ (不变)
-├── _locales/                        ├── _locales/ (不变)
-└── package.json                     └── package.json (调整 scripts)
+│   ├── build.mjs (Delete)             │   ├── entrypoints/ (Add)
+│   └── package.mjs (Delete)           │   │   ├── background.ts (from src/ Move)
+├── src/                             │   │   ├── chatgpt.content/ (from src/content/ Move)
+│   ├── background.ts (Move)          │   │   │   └── index.ts
+│   ├── content/ (Move)               │   │   └── popup/ (from public/ + src/popup/ Merge)
+│   ├── popup/ (Move)                  │   │       ├── index.html
+│   ├── markdown/ (keep)              │   │       └── index.ts
+│   ├── i18n/ (Retention or adjustment)            │   ├── markdown/ (unchanged)
+│   └── shared/ (keep)               │   ├── i18n/ (unchanged)
+├── public/                          │   └── shared/ (unchanged)
+│   ├── popup.html (Move entrypoints) ├── public/
+│   └── icons/ (keep)                  │   └── icons/ (unchanged)
+├── _locales/                        ├── _locales/ (unchanged)
+└── package.json                     └── package.json (Adjustment scripts)
 ```
 
 ### 6.2 wxt.config.ts
@@ -263,7 +263,7 @@ export default defineConfig({
       128: '/icons/icon-128.png',
     },
   },
-  // Firefox 的 browser_specific_settings 由 WXT 自动处理
+  // Firefox of browser_specific_settings by WXT Autoprocessing
   zip: {
     // Firefox source code submission
     excludeSources: [
@@ -275,36 +275,36 @@ export default defineConfig({
 });
 ```
 
-### 6.3 background.ts 迁移
+### 6.3 background.ts Migration
 
 ```typescript
-// 迁移前
+// Before moving
 import browser from 'webextension-polyfill';
-// ... 代码
+// ... code
 
-// 迁移后
+// After Migration
 export default defineBackground(() => {
-  // 代码保持不变，删除 import browser from 'webextension-polyfill'
-  // 直接使用 browser 全局变量
+  // The code is unchanged. Delete import browser from 'webextension-polyfill'
+  // Direct Use browser Global Variables
 });
 ```
 
-### 6.4 content/index.ts 迁移
+### 6.4 content/index.ts Migration
 
 ```typescript
-// 迁移前（顶层执行）
+// Pre-removal (top level execution))
 import browser from 'webextension-polyfill';
 // ... imports
 browser.runtime.sendMessage({ type: 'CONTENT_SCRIPT_READY' });
 mountCurrentExportButton(handleExportCurrentConversation);
 browser.runtime.onMessage.addListener(...);
 
-// 迁移后
+// After Migration
 export default defineContentScript({
   matches: ['https://chatgpt.com/*', 'https://chat.openai.com/*'],
   runAt: 'document_idle',
   main(ctx) {
-    // 所有原顶层代码移入此处
+    // All original top level codes moved here
     browser.runtime.sendMessage({ type: 'CONTENT_SCRIPT_READY' });
     mountCurrentExportButton(handleExportCurrentConversation);
     browser.runtime.onMessage.addListener(...);
@@ -312,17 +312,17 @@ export default defineContentScript({
 });
 ```
 
-### 6.5 popup 迁移
+### 6.5 popup Migration
 
-将 `public/popup.html` 移入 `src/entrypoints/popup/index.html`，并修改 script 引用路径（从 `src/popup/index.js` 改为相对路径 `./index.ts`）。
+Will `public/popup.html` Move `src/entrypoints/popup/index.html`, , and modify script Reference Path (from) `src/popup/index.js` Change to Relative Path `./index.ts`).
 
-### 6.6 package.json 脚本
+### 6.6 package.json Script
 
-> 注：本节为迁移时的初始设计。后续构建与打包命令已合并为 `build` 系列
-> （`wxt zip` 本身就同时产出解包目录与 zip，`build` 另存一份仅解包的脚本没有意义）。
-> **当前实际命令以仓库 `package.json` 为准。**
+> Note: This section is the initial design for migration. The subsequent build and packing commands have been merged into the following: `build` Series
+>  (`wxt zip` And it’s the same thing that’s going to be the same thing zip, `build` There’s no point in saving a script that only unpacks).
+> **Current actual command as repository `package.json` Whichever.**
 
-迁移时的初始方案：
+Initial scheme at migration:
 
 ```json
 {
@@ -344,7 +344,7 @@ export default defineContentScript({
 }
 ```
 
-当前实际方案：
+Current actual programme:
 
 ```json
 {
@@ -364,15 +364,15 @@ export default defineContentScript({
 }
 ```
 
-与初始设计的差异：
+Difference with initial design:
 
-- 采用 `wxt zip` 作为 `build`，一次产出解包目录 + zip；未保留仅解包的 `build`
-- 未采用 `wxt submit`（改用 `web-ext sign`，见 Phase 4）
-- `typecheck` 保持 `tsc --noEmit` 而非 `wxt typecheck`
-- `lint` 范围纳入 `scripts/`
-### 6.7 tsconfig.json 调整
+- Adopt `wxt zip` As `build`, One output depacking catalogue + zip; Unsaved Unpacked `build`
+- Not used `wxt submit` (Change `web-ext sign`, See Phase 4)
+- `typecheck` Hold on `tsc --noEmit` Not `wxt typecheck`
+- `lint` Scope `scripts/`
+### 6.7 tsconfig.json Adjustment
 
-WXT 需要扩展其生成的 tsconfig：
+WXT It needs to be expanded tsconfig:
 
 ```json
 {
@@ -386,155 +386,155 @@ WXT 需要扩展其生成的 tsconfig：
 }
 ```
 
-### 6.8 依赖变化
+### 6.8 Reliance on change
 
 ```diff
-# 删除
+# Delete
 - "webextension-polyfill": "^0.12.0"
 - "@types/webextension-polyfill": "^0.12.3"
 
-# 新增
+# Add
 + "wxt": "latest"
 
-# 保留（构建所需）
+# Keep (restructively required))
   "vite": "^5.3.2",
   "typescript": "^5.5.2",
   "eslint": "^9.15.0",
   "vitest": "^3.2.4"
 
-# 可选删除（WXT 内置替代）
-- "web-ext": "^10.1.0"  # 如果用 wxt submit 替代 web-ext sign
+# Optional Delete (WXT Internal Replace)
+- "web-ext": "^10.1.0"  # If you use it, wxt submit Alternative web-ext sign
 ```
 
 ---
 
-## 7. 对比分析
+## 7. Comparative analysis
 
-### 7.1 方案对比表
+### 7.1 Comparison of programmes
 
-| 维度 | 当前方案 | WXT 方案 | 差异 |
+| Dimensions | Current programme | WXT Approach | Variance |
 |------|---------|----------|------|
-| 构建脚本 | 90 行手写 Vite build.mjs | `wxt build` (0 行) | ✅ 消除 |
-| 打包脚本 | 98 行手写 package.mjs | `wxt zip` (0 行) | ✅ 消除 |
-| Manifest 维护 | manifest.json + package.mjs 调整 | wxt.config.ts 统一管理 | ✅ 单一来源 |
-| Firefox 适配 | 手动删除/替换 manifest 字段 | 自动处理 | ✅ |
-| Dev 体验 | watch 模式，手动 reload | HMR + 自动打开浏览器 | ✅ 大幅提升 |
-| Content Script HMR | ❌ 不支持 | ✅ 自动刷新页面 | ✅ |
-| 构建时间 | ~1.2s (3 顺序构建) | ~1s (并行构建) | ✅ 稍快 |
-| 产出大小 | ~387 KB (参考值) | ~387 KB (Vite 底层一致) | ≈ 持平 |
-| 学习成本 | 团队成员已熟悉 | 需学习 entrypoint 约定 | ⚠️ 中等 |
-| i18n 兼容 | 自定义 sfc i18n 实现 | 标准 browser.i18n 支持 | 🔶 需评估 |
-| 自动发布 | web-ext (Firefox only) | wxt submit (Chrome/Firefox/Edge) | ✅ 更全面 |
+| Build Script | 90 Whether to write by hand Vite build.mjs | `wxt build` (0 Okay) | ✅ Elimination |
+| Packing the scripts | 98 Whether to write by hand package.mjs | `wxt zip` (0 Okay) | ✅ Elimination |
+| Manifest Maintenance | manifest.json + package.mjs Adjustment | wxt.config.ts Unified management | ✅ Single source |
+| Firefox Fit | Manual Delete/Replace manifest field | Autoprocessing | ✅ |
+| Dev Experience | watch Mode, manual reload | HMR + AutoOpen Browser | ✅ Largely up |
+| Content Script HMR | ❌ Not supported | ✅ Auto Refresh Page | ✅ |
+| Build Time | ~1.2s (3 Order Build) | ~1s (Parallel Build) | ✅ A little bit faster |
+| Output size | ~387 KB (Reference value) | ~387 KB (Vite Base level is consistent) | ≈ Hold flat |
+| Learning costs | Team members are familiar | Learning needs entrypoint A promise | ⚠️ Medium |
+| i18n Compatibility | Custom sfc i18n implementation | Standard browser.i18n support | 🔶 Needs assessment |
+| Autopublishing | web-ext (Firefox only) | wxt submit (Chrome/Firefox/Edge) | ✅ More comprehensive |
 
-### 7.2 成本全景
+### 7.2 Cost Panorama
 
-| 成本维度 | 评估 |
+| Cost dimension | Evaluation |
 |---------|------|
-| **迁移时间** | 1-2 天（核心迁移）<br>主要工作集中在 content script 重构（顶层代码移入 main） |
-| **金钱成本** | 0（MIT 开源） |
-| **复杂度变化** | 降低 → 消除 2 个自定义脚本，manifest 自动生成 |
-| **维护成本** | 显著降低 → WXT 社区维护底层构建逻辑 |
-| **学习曲线** | 中等 → entrypoint 约定、main() 包装、wxt.config.ts |
-| **迁移风险** | 低 → 可并行开发，验证通过后切换 |
-| **回滚难度** | 低 → git revert，恢复 manifest.json 和 scripts/ 即可 |
+| **Migration Time** | 1-2 Days (core migration))<br>The main focus of the work is on content script Reconstruct (top code migration) main) |
+| **Money costs** | 0 (MIT Open Source) |
+| **Change in complexity** | Lower → Elimination 2 Custom script, manifest Auto Generate |
+| **Maintenance costs** | Significant decrease → WXT Community maintenance of bottom construction logic |
+| **Learning curve** | Medium → entrypoint A promise, main() Packaging, wxt.config.ts |
+| **Migration risk** | Low → Could be developed in parallel, toggle after validation |
+| **Backscrolling difficulty** | Low → git revert, Restore manifest.json and scripts/ Yeah |
 
-### 7.3 影响面分析
+### 7.3 Impact analysis
 
-| 角色 | 影响 |
+| role | Impact |
 |------|------|
-| **开发者** | ✅ 开发体验大幅提升（HMR、简化构建） |
-| **Code Reviewer** | ⚠️ 需理解 WXT 的 entrypoint 约定和 main() 包装 |
-| **CI/CD** | ✅ 流程简化，`wxt build` + `wxt zip` 替代自定义命令 |
-| **发布管理者** | ✅ `wxt submit` 一站式发布到多个商店 |
-| **最终用户** | 无影响（产出一致） |
+| **Developer** | ✅ Development experience has improved dramatically (HMR, Simplify Build) |
+| **Code Reviewer** | ⚠️ I need to understand WXT of entrypoint Agreement and main() Packaging |
+| **CI/CD** | ✅ Simplification of processes, `wxt build` + `wxt zip` Replace Custom Commands |
+| **Release Manager** | ✅ `wxt submit` One stop to multiple shops |
+| **End-user** | No impact (consistent output)) |
 
 ---
 
-## 8. 反方观点与风险
+## 8. Counter-arguments and risks
 
-### 8.1 已知限制和争议
+### 8.1 Known restrictions and disputes
 
-| 风险 | 严重度 | 说明 | 缓解措施 |
+| Risk | Severity | Annotations | Mitigation |
 |------|--------|------|---------|
-| ESM content script 支持 | 🟡 低 | WXT 的 ESM content script 仍在完善 | 当前项目使用 manifests 注册 content script，不受影响 |
-| Docker 兼容性 | 🟡 低 | WXT dev 服务器默认尝试打开浏览器，在容器中会失败 | 配置 `browser.startup: false` |
-| 框架锁定 | 🟢 很低 | WXT 基于 Vite，如果 WXT 停止维护，可回退到原生 Vite | 代码结构多为标准 TS，迁移成本可控 |
-| content script 重构风险 | 🟡 中 | 顶层代码→main() 的迁移可能遗漏引用 | 仔细测试；WXT 的 `wxt build` 会报告静态导入错误 |
-| i18n 兼容性 | 🟡 中 | 项目使用自定义 i18n 而非 `browser.i18n` | 可保留自定义 i18n 不变，不强制迁移 |
+| ESM content script support | 🟡 Low | WXT of ESM content script Still perfected | Current project use manifests Registration content script, Not affected |
+| Docker Compatibility | 🟡 Low | WXT dev The server defaults to try to open the browser, and it fails in the container | Configure `browser.startup: false` |
+| Frame Lock | 🟢 Low | WXT Based on Vite, If WXT Stop maintenance and back to the original Vite | Code structure is mostly standard TS, Migration costs are manageable |
+| content script Reconstruct risk | 🟡 in | Top Level Code→main() ..and the migration may be omitted | - Take a closer look; WXT of `wxt build` Quiet import error reported |
+| i18n Compatibility | 🟡 in | Customise the use of items i18n Not `browser.i18n` | Can be retained custom i18n No change. No forced migration |
 
-### 8.2 社区声音
+### 8.2 Community Voices
 
-- **Reddit (2025)**: "WXT HMR is pretty solid, saves a lot of time" — 正面评价居多
-- **Hacker News**: 多人在 Plasmo vs WXT 讨论中推荐 WXT
-- **Plasmo 迁移者反馈**: "WXT brings it into the modern world"、 "WXT HMR works really well, I rarely have to refresh"
-- **已知问题**: 一些用户报告在 CI/Docker 中运行 wxt 需要额外配置
+- **Reddit (2025)**: "WXT HMR is pretty solid, saves a lot of time" — Positive ratings are high
+- **Hacker News**: There’s a lot of people in there Plasmo vs WXT Recommendations during the discussion WXT
+- **Plasmo Reloder feedback**: "WXT brings it into the modern world",  "WXT HMR works really well, I rarely have to refresh"
+- **Known problems**: Some users report that CI/Docker Running wxt Additional configuration required
 
-### 8.3 最坏情况分析
+### 8.3 Worst case analysis
 
-| 场景 | 后果 | 回滚方式 | 损失 |
+| scene | Consequences | Roll Back | Losses |
 |------|------|---------|------|
-| WXT 不再维护 | 失去框架更新 | 回退到原生 Vite + 保留 scripts/ | 2-3 天收拾 |
-| WXT 有未发现 bug | 构建失败 | 使用 `wxt build` 同时手写 scripts/ 作为 fallback | 低 |
-| content script 迁移出错 | 扩展功能异常 | 保留旧文件并行开发，测试通过后切 | 低 |
-| CI 中构建不兼容 | 发布延迟 | 临时使用 scripts/ 构建 | 低 |
+| WXT No more maintenance | Low | Back to the original Vite + keep scripts/ | 2-3 days |
+| WXT - Any luck? bug | Build Failed | use `wxt build` Handwritten at the same time scripts/ As fallback | Low |
+| content script Migration error | Extension function abnormal | Keep old files developed in parallel and test is done and done | Low |
+| CI is not compatible with construction | Release delay | Temporary use scripts/ Build | Low |
 
 ---
 
-## 9. 迁移路线图
+## 9. Migration roadmap
 
-### Phase 1: 评估与准备 (0.5 天)
-- [ ] 在分支上初始化 WXT（`pnpm dlx wxt@latest init` 生成基础结构）
-- [ ] 配置 `wxt.config.ts`，验证构建输出
-- [ ] 确认 `_locales/` 兼容性
+### Phase 1: Assessment and preparation (0.5 day)
+- [ ] Initialize on branch WXT (`pnpm dlx wxt@latest init` Generating infrastructure)
+- [ ] Configure `wxt.config.ts`, Verify Build Output
+- [ ] Confirm `_locales/` Compatibility
 
-### Phase 2: 核心迁移 (1 天)
-- [ ] 创建 `src/entrypoints/` 目录结构
-- [ ] 迁移 `src/background.ts` → `src/entrypoints/background.ts`（`defineBackground`）
-- [ ] 迁移 `src/content/index.ts` → `src/entrypoints/chatgpt.content/index.ts`（`defineContentScript` + main() 包裹）
-- [ ] 迁移 popup：`public/popup.html` → `src/entrypoints/popup/index.html`
-- [ ] 迁移 `src/popup/index.ts` → `src/entrypoints/popup/index.ts`
-- [ ] 调整 `package.json` scripts
+### Phase 2: Core migration (1 day)
+- [ ] Create `src/entrypoints/` Contents structure
+- [ ] Migration `src/background.ts` → `src/entrypoints/background.ts` (`defineBackground`)
+- [ ] Migration `src/content/index.ts` → `src/entrypoints/chatgpt.content/index.ts` (`defineContentScript` + main() Package)
+- [ ] Migration popup: `public/popup.html` → `src/entrypoints/popup/index.html`
+- [ ] Migration `src/popup/index.ts` → `src/entrypoints/popup/index.ts`
+- [ ] Adjustment `package.json` scripts
 
-### Phase 3: 删除冗余 (0.5 天)
-- [ ] 删除 `scripts/build.mjs`、`scripts/package.mjs`
-- [ ] 删除 `manifest.json`
-- [ ] 删除 `webextension-polyfill` 依赖
-- [ ] 可选：删除 `web-ext` 依赖（如果用 wxt submit）
+### Phase 3: Remove redundancy (0.5 day)
+- [ ] Delete `scripts/build.mjs`, `scripts/package.mjs`
+- [ ] Delete `manifest.json`
+- [ ] Delete `webextension-polyfill` Dependency
+- [ ] Optional: Delete `web-ext` Dependency (if used) wxt submit)
 
-### Phase 4: CI/CD 更新 (0.5 天) — 已完成
-- [x] 更新 `ci.yml`：使用 `wxt build` 替代 `node scripts/build.mjs`
-- [x] 更新 `release.yml`：构建命令替代 `pnpm package:all`
-  - 注意：WXT 输出到 `.output/` 而非 `dist/`，文件名格式也会变化
-- [x] 评估是否改用 `wxt submit` 替代 web-ext sign
-  - 结论：未采用。`wxt submit` 无法传递 AMO 多语言元数据，
-    而 `web-ext sign --amo-metadata` 可以（见 `scripts/prepare-amo-metadata.mjs`）
+### Phase 4: CI/CD update (0.5 day) — Completed
+- [x] update `ci.yml`: use `wxt build` Alternative `node scripts/build.mjs`
+- [x] update `release.yml`: Build Command Substitution `pnpm package:all`
+  - Attention: WXT Output to `.output/` Not `dist/`, The file name format will change as well
+- [x] Assessing whether or not to change `wxt submit` Alternative web-ext sign
+  - Conclusion: Not used.`wxt submit` could not be parsed AMO Multilingual metadata,
+    And `web-ext sign --amo-metadata` Yes `scripts/prepare-amo-metadata.mjs`)
 
-> 后续演进：构建与打包命令已合并为 `build` 系列（`build` / `build:firefox` / `build:all`），
-> 不再有单独的 `zip` 命令。详见 §6.6。
+> Follow-up evolution: build and pack commands merged into `build` Series (`build` / `build:firefox` / `build:all`),
+> There’s no more one `zip` Command. See for more information §6.6.
 
-### Phase 5: 验证 (0.5 天) — 已完成
-- [x] 验证构建产出与迁移前一致
-- [x] 加载 `.output/` 到 Chrome/Firefox 测试全部功能
-- [x] 对照 manifest 差异，确保权限无变化
-- [x] 运行 `pnpm typecheck` `pnpm lint` `pnpm test` 全部通过
+### Phase 5: Authentication (0.5 day) — Completed
+- [x] Verify that build output is consistent with pre-removal
+- [x] Load `.output/` to Chrome/Firefox Test All Functions
+- [x] Contrast manifest Differences to ensure that authority remains unchanged
+- [x] Run `pnpm typecheck` `pnpm lint` `pnpm test` All pass
 
-### 总计: 约 3 天
+### Total: About 3 day
 
 ---
 
-## 10. 参考来源
+## 10. Sources of reference
 
-| 标题 | URL | 发布者 | 时间 |
+| Title | URL | Publisher | time |
 |------|-----|--------|------|
-| WXT 官方文档 — Installation | https://wxt.dev/guide/installation | WXT | 2026 |
-| WXT 官方文档 — Project Structure | https://wxt.dev/guide/essentials/project-structure | WXT | 2026 |
-| WXT 官方文档 — Entrypoints | https://wxt.dev/guide/essentials/entrypoints | WXT | 2026 |
-| WXT 官方文档 — Manifest | https://wxt.dev/guide/essentials/config/manifest | WXT | 2026 |
-| WXT 官方文档 — Content Scripts | https://wxt.dev/guide/essentials/content-scripts | WXT | 2026 |
-| WXT 官方文档 — i18n | https://wxt.dev/guide/essentials/i18n | WXT | 2026 |
-| WXT 官方文档 — Publishing | https://wxt.dev/guide/essentials/publishing | WXT | 2026 |
-| WXT 官方文档 — Migrate to WXT | https://wxt.dev/guide/resources/migrate | WXT | 2026 |
-| WXT 官方文档 — Compare | https://wxt.dev/guide/resources/compare | WXT | 2026 |
+| WXT Official documents — Installation | https://wxt.dev/guide/installation | WXT | 2026 |
+| WXT Official documents — Project Structure | https://wxt.dev/guide/essentials/project-structure | WXT | 2026 |
+| WXT Official documents — Entrypoints | https://wxt.dev/guide/essentials/entrypoints | WXT | 2026 |
+| WXT Official documents — Manifest | https://wxt.dev/guide/essentials/config/manifest | WXT | 2026 |
+| WXT Official documents — Content Scripts | https://wxt.dev/guide/essentials/content-scripts | WXT | 2026 |
+| WXT Official documents — i18n | https://wxt.dev/guide/essentials/i18n | WXT | 2026 |
+| WXT Official documents — Publishing | https://wxt.dev/guide/essentials/publishing | WXT | 2026 |
+| WXT Official documents — Migrate to WXT | https://wxt.dev/guide/resources/migrate | WXT | 2026 |
+| WXT Official documents — Compare | https://wxt.dev/guide/resources/compare | WXT | 2026 |
 | WXT GitHub | https://github.com/wxt-dev/wxt | wxt-dev | 2026 |
 | The 2025 State of Browser Extension Frameworks | https://redreamality.com/blog/the-2025-state-of-browser-extension-frameworks | Redreamality | 2025 |
 | I Built the Same Chrome Extension With 5 Different Frameworks | https://extensionbooster.net/blog/best-chrome-extension-frameworks-compared | ExtensionBooster | 2026 |
@@ -544,24 +544,24 @@ WXT 需要扩展其生成的 tsconfig：
 
 ---
 
-## 附录：WXT 快速参考卡片
+## Appendix: WXT Quick Reference Card
 
 ```bash
-# 项目脚手架
+# Project scaffolding
 pnpm dlx wxt@latest init my-extension
 
-# 开发
+# Development
 pnpm dev              # Chrome dev server + HMR
 pnpm dev:firefox      # Firefox dev server
 
-# 构建（一次产出解包目录 + zip）
-# 注：2026-10 起 outDir 改为 dist/，Firefox 也改为 MV3，故路径为 dist/*-mv3/。
-pnpm build            # Chrome：dist/chrome-mv3/ + -chrome.zip
-pnpm build:firefox    # Firefox：dist/firefox-mv3/ + -firefox.zip + -sources.zip
-pnpm build:all        # 同时构建 Chrome + Firefox
+# Build (one output depacking directory) + zip)
+# Notes: 2026-10 Rise outDir For dist/, Firefox The text should also read MV3, So the path is dist/*-mv3/.
+pnpm build            # Chrome: dist/chrome-mv3/ + -chrome.zip
+pnpm build:firefox    # Firefox: dist/firefox-mv3/ + -firefox.zip + -sources.zip
+pnpm build:all        # Build simultaneously Chrome + Firefox
 
-# 测试与检查
-pnpm typecheck        # TS 检查
+# Testing and inspection
+pnpm typecheck        # TS check
 pnpm lint             # ESLint
-pnpm test             # Vitest + 覆盖率阈值
+pnpm test             # Vitest + Coverage threshold
 ```

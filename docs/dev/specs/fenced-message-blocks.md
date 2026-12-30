@@ -1,41 +1,41 @@
-# 技术方案：围栏消息块导出格式
+# Technical scheme: Fence message block export format
 
-- 状态：已实现
-- 关联 PRD/issue： [#10](https://github.com/devcxl/chatgpt-markdown-exporter/issues/10)
-- 关联 ADR：`docs/adr/2026-11-24-fenced-message-format.md`
-- 调研：`research/fence-info-string` 分支的 `docs/research/fence-info-string-unicode.md`
-- 原型：`prototype/fence-format` 分支（四种格式对照，选定 A）
-- 涉及模块：`src/markdown/conversation-to-markdown.ts`、`src/entrypoints/popup/`、`src/shared/messages.ts`、`src/locales/*.json`
+- Status: Achieved
+- Association PRD/issue:  [#10](https://github.com/devcxl/chatgpt-markdown-exporter/issues/10)
+- Association ADR: `docs/adr/2026-11-24-fenced-message-format.md`
+- Research: `research/fence-info-string` Branch `docs/research/fence-info-string-unicode.md`
+- Prototype: `prototype/fence-format` Branches (four format contrasts, selected) A)
+- Related to Modules: `src/markdown/conversation-to-markdown.ts`, `src/entrypoints/popup/`, `src/shared/messages.ts`, `src/locales/*.json`
 
-## 1. 目标
+## 1. Goal
 
-弹窗新增一个导出选项：把每条消息渲染成围栏代码块，取代当前的 `---` 分隔 + `## 角色` 标题。关闭时输出与现在**逐字节一致**。
+Adds a new export option to the bullet window: render every message into a fence code block instead of the current `---` Separate + `## role ` Title. Output on close and now**Bytes**.
 
-## 2. 精确格式
+## 2. Precision Formatting
 
-开启后，每条消息：
+Every message after opening:
 
 ```text
-<围栏>
-{角色名}[ · HH:MM]
+<Fence>
+{Role Name}[ · HH:MM]
 
-{正文}
-<围栏>
+{Text}
+<Fence>
 ```
 
-- `<围栏>` = N 个反引号 + `text`，N = 正文中最长连续反引号数 + 1（最小 3）
-- 角色名来自 `t('markdown.authorUser' | 'markdown.authorChatGPT' | 'markdown.authorPlugin')`；插件消息为 `插件 (name)` 形式
-- 时间戳仅在 `includeTimestamps` 为真时出现，格式沿用现有 `toLocaleTimeString`
-- 首行与正文之间一个空行；消息块之间一个空行
-- 不开该选项时：保持现有 `---` + `## 角色` + `> 时间` 结构
+- `<Fence>` = N An inverted quotation sign + `text`, N = Maximum number of consecutive inverted numbers in body + 1 (Min 3)
+- Role Name From `t('markdown.authorUser' | 'markdown.authorChatGPT' | 'markdown.authorPlugin')`; Message from Plugin ` Plugin (name)` Form
+- Timetamps Only `includeTimestamps` It appears for real. The format follows the current format `toLocaleTimeString`
+- An empty line between the first line and the body; an empty line between the message blocks
+- If this option is not opened: keep existing `---` + `## role ` + `> time ` Structure
 
-### 示例
+### Example
 
 ````markdown
 ```text
-用户 · 12:34
+User · 12:34
 
-帮我看看这个函数为什么慢：
+Look at this thing for me:
 
 ```ts
 export function sum(xs: number[]) { … }
@@ -43,11 +43,11 @@ export function sum(xs: number[]) { … }
 ```
 ````
 
-注意上面外层用了 4 个反引号——因为正文含 3 个。
+Watch out for the upper floor 4 An inverted quotation sign——Because it’s in the body 3 .
 
-## 3. 实现要点
+## 3. Elements for achievement
 
-### 3.1 `MarkdownOptions` 增加 `fenceMessages: boolean`
+### 3.1 `MarkdownOptions` Increase `fenceMessages: boolean`
 
 ```ts
 export type MarkdownOptions = {
@@ -58,79 +58,79 @@ export type MarkdownOptions = {
 };
 ```
 
-渲染在 `renderContent` 的循环内分流到两个纯函数（各司一种形态，互不影响）：
+Render in `renderContent` ..and the cycle is diverted to two pure functions (one form in each division, without prejudice to each other)):
 
 ```ts
 return options.fenceMessages
-  ? renderFencedBlock(author, timestamp, body)   // 围栏块
-  : renderSectionBlock(author, timestamp, body); // --- + ## 角色（原 renderMessageBlock，仅改名）
+  ? renderFencedBlock(author, timestamp, body)   // Fence
+  : renderSectionBlock(author, timestamp, body); // --- + ## Role (old) renderMessageBlock, Change name only)
 ```
 
-- `renderSectionBlock` 即改动前的 `renderMessageBlock`，**拼接逻辑一字未改**（只是名字改成与 `renderFencedBlock` 对称）
-- `renderFencedBlock` 计算围栏长度（正文最长连续反引号 + 1，最小 3），按 §2 拼接
-- 正文只在循环里 `trim()` 一次，两个分支共用
+- `renderSectionBlock` Before the change `renderMessageBlock`, **The spelling logic is unchanged** (Just change the name to ”Symposium.” `renderFencedBlock` Symmetry)
+- `renderFencedBlock` Calculate the length of the fence (the maximum continuous inverted number in the body) + 1, Min 3), by §2 Collapse
+- The text is only in the loop `trim()` One time, two branches
 
-`messageCount` 的计数口径不变（仍是渲染出的块数）。
+`messageCount` Number of calibers constant (still the number of pieces rendered)).
 
-### 3.2 弹窗与 IPC
+### 3.2 Blast windows with IPC
 
-- `src/entrypoints/popup/index.html`：新增 `<input data-role="fence" type="checkbox" />`，文案 key `options.fenceMessages`
-- `src/entrypoints/popup/index.ts`：读取该 checkbox，随 `REQUEST_EXPORT_CONVERSATIONS` 传递
-- `src/shared/messages.ts`：`RequestExportConversationsMessage` 增加 `fenceMessages: boolean`
-- `src/entrypoints/background.ts`：透传该字段
-- `src/entrypoints/chatgpt.content/index.ts`：透传进 `MarkdownOptions`
+- `src/entrypoints/popup/index.html`: Add `<input data-role="fence" type="checkbox" />`, text key `options.fenceMessages`
+- `src/entrypoints/popup/index.ts`: Read the checkbox, Whatever `REQUEST_EXPORT_CONVERSATIONS` Pass
+- `src/shared/messages.ts`: `RequestExportConversationsMessage` Increase `fenceMessages: boolean`
+- `src/entrypoints/background.ts`: Passing through the field
+- `src/entrypoints/chatgpt.content/index.ts`: Passage `MarkdownOptions`
 
 ### 3.3 i18n
 
-`src/locales/en.json` / `zh_CN.json` 各新增一条：
+`src/locales/en.json` / `zh_CN.json` Add a new article each:
 
 | key | en | zh_CN |
 |---|---|---|
-| `options.fenceMessages` | Render each message as a fenced code block | 每条消息渲染为围栏代码块 |
+| `options.fenceMessages` | Render each message as a fenced code block | Every message is republished as a fence code block |
 
-点号在构建时展平为下划线，调用处写 `t('options.fenceMessages')`。
+The dots are evened to underline and used to write `t('options.fenceMessages')`.
 
-### 3.4 页内按钮不暴露该选项
+### 3.4 The button on the page does not disclose this option
 
-`index.ts` 里页内导出仍写死 `{ includeFrontmatter: true, includeTimestamps: false, timestamp24h: true }`，本次追加 `fenceMessages: false`。页内按钮是否暴露格式选项属于「选项持久化」这个未定项，不在本次范围。
+`index.ts` The inside page is still dead `{ includeFrontmatter: true, includeTimestamps: false, timestamp24h: true }`, Additional for this `fenceMessages: false`.Whether the buttons on the page reveal the formatting options to be used in“Enduring Options”This is not a list. It’s not in the scope of this one.
 
-## 4. 统计口径
+## 4. Statistical calibration
 
-ADR-2026-07-31 D5 已定「不剥离 Markdown 语法标记」。开启围栏后：
+ADR-2026-07-31 D5 Scheduled“No stripping Markdown Syntax:”.After the fence was opened,:
 
-- `word_count` 增加围栏标记与角色首行的词
-- `line_count` 增加每条消息 2 行围栏 + 1 行角色
+- `word_count` Add the word for fencing tags and role first line
+- `line_count` Add Every Message 2  Line the fence  + 1 Line Roles
 
-**接受该漂移，不改口径**。开启与关闭两种模式下，统计值都等于文件里实际出现的内容量。
+**Accept the drift, do not change the caliber**.In both modes, the statistical value equals the amount of material actually present in the document.
 
-## 5. 测试
+## 5. test
 
-`src/markdown/conversation-render.test.ts` 追加：
+`src/markdown/conversation-render.test.ts` Append:
 
-| 用例 | 断言 |
+| Example | The assertion |
 |---|---|
-| 关闭选项 | 输出与现有一致（含 `---`、`## 角色`） |
-| 开启，纯文本消息 | 外层 3 反引号 + `text`，首行为角色名 |
-| 开启，正文含 ` ```ts ` | 外层 4 反引号，正文内围栏原样保留、不被截断 |
-| 开启，正文含 4 连反引号 | 外层 5 反引号 |
-| 开启，正文只含 1–2 个反引号 | 外层仍是 3 反引号（不足 3 时按 3 补齐） |
-| 开启 + 时间戳 | 首行为 `角色 · HH:MM` |
-| 开启，插件消息 | 首行 `插件 (name)`，空格不影响围栏 |
-| 开启，`includeFrontmatter` 同时为真 | frontmatter 正常，`message_count` 不变 |
-| 关闭时 `fenceMessages` 缺省 | 走默认关，输出不变 |
+| Close Options | Output is consistent with existing (includes) `---`, `## role `) |
+| Open, text message | Outer 3 Inverted + `text`, First character name |
+| Open, textual enfranchises ` ```ts ` | Outer 4 Inverted, the body fence remains intact and uninterrupted |
+| Open, textual enfranchises 4 Cyclical Inverted | Outer 5 Inverted |
+| Open, text only 1–2 An inverted quotation sign | The outer layer is still 3 Inverted marks (shortfall) 3 Time to Press 3 Completion) |
+| Open + Timetamp | First act ` role · HH:MM` |
+| Start, Plugin Message | First row ` Plugin (name)`, Space doesn’t affect the fence |
+| Open, `includeFrontmatter` And for real | frontmatter Normal, `message_count` unchanged |
+| Close `fenceMessages` Defaults | Take the default level, output is the same |
 
-`src/markdown/conversation-to-markdown.test.ts` 追加「开启 + frontmatter 时 `message_count` 不变」。`src/entrypoints/popup/index.test.ts` 追加「勾选后消息体带 `fenceMessages: true`」。`src/entrypoints/chatgpt.content/index.test.ts` 追加端到端透传：`fenceMessages: true` 时下载内容里出现围栏块（防止字段在 IPC 途中被丢）。
+`src/markdown/conversation-to-markdown.test.ts` Append“Open + frontmatter Time `message_count` unchanged”.`src/entrypoints/popup/index.test.ts` Append“Check Post-Search Tape `fenceMessages: true`”.`src/entrypoints/chatgpt.content/index.test.ts` Append End to End Passage: `fenceMessages: true` When downloading content, a fence is visible (prevent fields in IPC Lost on the way).
 
-## 6. 影响面
+## 6. Impact
 
-| 模块 | 影响 |
+| Module | Impact |
 |---|---|
-| `conversation-to-markdown.ts` | `MarkdownOptions` 必填字段增加 → 所有构造处必须补 `fenceMessages`（编译器会指出全部位置） |
-| `messages.ts` | 消息类型增加字段，路由处需透传 |
-| popup | 新增一个 checkbox 与 i18n 文案 |
+| `conversation-to-markdown.ts` | `MarkdownOptions` Add Fields to Required → All constructions must be filled `fenceMessages` (Compiler will point to all locations) |
+| `messages.ts` | Message type adds fields, which are passed through the route |
+| popup | Add checkbox and i18n text |
 
-## 7. 验收
+## 7. Acceptance and inspection
 
-- 关闭选项时，对同一会话导出的 `.md` 与改动前**逐字节相同**（用现有测试快照或手工 diff 验证）
-- 开启后，把产物直接粘进 GitHub 评论框、Obsidian、VS Code 预览，三者都渲染为代码块且无语法破坏
-- `pnpm typecheck && pnpm lint && pnpm test` 全绿，覆盖率 ≥ 90%
+- Export to the same session when closing options `.md` Before change**Same bytes** (Use existing test snapshots or manual diff Authentication)
+- When it’s open, stick the product straight in GitHub Comment Box, Obsidian, VS Code Preview, both of which are re-detailed as code blocks and ungrammatically destroyed
+- `pnpm typecheck && pnpm lint && pnpm test` Full green, coverage ≥ 90%

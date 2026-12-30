@@ -1,5 +1,5 @@
 ---
-title: 渲染管线统计集成（frontmatter 三字段）
+title: Rendering line statistical integration (frontmatter Three Fields)
 id: task-002
 parent: 1
 issue: 3
@@ -8,24 +8,24 @@ assignee: backend
 status: ready
 ---
 
-# task-002: 渲染管线统计集成（frontmatter 三字段）
+# task-002: Rendering line statistical integration (frontmatter Three Fields)
 
-## 目标
+## Goal
 
-修改 `src/markdown/conversation-to-markdown.ts`：提取渲染循环为 `renderContent`（返回 `{ content, messageCount }`），并在 frontmatter 区新增 `word_count`、`line_count`、`message_count` 三个字段，配套集成测试。依赖 task-001 的 `countWords`/`countLines`。
+Modify `src/markdown/conversation-to-markdown.ts`: Extract Rendering Cycles to `renderContent` (return `{ content, messageCount }`), And frontmatter New `word_count`, `line_count`, `message_count` three fields, with integration tests task-001 of `countWords`/`countLines`.
 
-## 范围
+## Scope
 
-| 文件 | 操作 |
+| File | Operation |
 |---|---|
-| `src/markdown/conversation-to-markdown.ts` | 修改 |
-| `src/markdown/conversation-to-markdown.test.ts` | 新增 |
+| `src/markdown/conversation-to-markdown.ts` | Modify |
+| `src/markdown/conversation-to-markdown.test.ts` | Add |
 
-`shouldSkipMessage`、`transformContent`、`renderMessageBlock` 等函数**原样不动**。
+`shouldSkipMessage`, `transformContent`, `renderMessageBlock` Equal**Don’t move**.
 
-## 实现要点（依据技术方案 §2.1、§2.4、§3.2）
+## Achieving the elements (based on the technology programme) §2.1, §2.4, §3.2)
 
-### 改动 1：提取 renderContent
+### Change 1: Extract renderContent
 
 ```ts
 function renderContent(
@@ -35,31 +35,31 @@ function renderContent(
   let messageCount = 0;
   const blocks = conversation.conversationNodes
     .map((node) => {
-      // 现有过滤/渲染逻辑不变，唯一新增：渲染前 messageCount += 1
+      // Existing Filters/Rendering logic unchanged, only add: Before rendering messageCount += 1
     })
     .filter(Boolean);
   return { content: blocks.join('\n\n'), messageCount };
 }
 ```
 
-**message_count 口径：渲染管线中实际输出消息块的数量**。在渲染循环内计数（`messageCount += 1`），禁止事后用正则数 `## ` / `---`。满足全部条件的节点计入：
+**message_count Calvity: Number of actual output message blocks in the rendering line**.Count in render cycle (`messageCount += 1`), Prohibits the use of regular after-action numbers `## ` / `---`.Counting of nodes that meet all conditions:
 
-1. `node.message` 存在且有 `content`
-2. `shouldSkipMessage(message)` 返回 `false`
-3. `transformContent(message)` 结果 `trim()` 后非空（如空的 `tether_browsing_display` 被过滤）
+1. `node.message` Existence and existence `content`
+2. `shouldSkipMessage(message)` return `false`
+3. `transformContent(message)` Result `trim()` Back-to-back non-empty (if empty) `tether_browsing_display` Filtered)
 
-tool 带图消息（`execution_output` 含 image 的 `aggregate_result`）会渲染成消息块，**计入**；系统消息（recipient 非 `all`）与无图 tool 消息经 `shouldSkipMessage` 过滤，**不计**。
+tool Bringing Messages (`execution_output` Ham image of `aggregate_result`)Renders as a message block, **Account**; System Message (recipient Not `all`)With No Map tool News `shouldSkipMessage` Filter, **is excluded**.
 
-### 改动 2：主函数构建顺序（统计对象 = normalize 后的正文）
+### Change 2: Main Function Build Order (statistical object) = normalize Text after)
 
 ```ts
 const { content, messageCount } = renderContent(conversation, options);
-const normalizedContent = normalizeLineBreaks(content);  // 先 normalize，再统计
+const normalizedContent = normalizeLineBreaks(content);  // First normalize, Recount
 
 const frontmatter = options.includeFrontmatter
   ? [
       '---',
-      // ...现有字段不变，
+      // ...Existing field remains unchanged,
       `word_count: ${countWords(normalizedContent)}`,
       `line_count: ${countLines(normalizedContent)}`,
       `message_count: ${messageCount}`,
@@ -71,30 +71,30 @@ const frontmatter = options.includeFrontmatter
 return `${frontmatter}# ${conversation.title}\n\n${normalizedContent}\n`;
 ```
 
-关键约束：
+Key constraints:
 
-- **先对 content 单独 normalize，再统计，最后拼接**（不能对整体结果统计后再拼接：normalize 会把 `\n{4,}` 折叠为 `\n\n\n`，统计在 normalize 之前会导致 `line_count` 与文件实际行数不一致，最多差 1 行/消息块）
-- `includeFrontmatter: false` 时：`renderContent` 仍执行（渲染必经路径），但 `countWords`/`countLines` 只在分支内调用、`messageCount` 只在分支内使用 → 统计逻辑零执行、输出逐字节不变；三者在分支内均被引用，`noUnusedLocals` 不会误报
-- 字段名沿用现有 YAML snake_case（`word_count`/`line_count`/`message_count`），无 i18n 变更
-- 返回语句最外层不再对整体执行 `normalizeLineBreaks`（已对 content 单独处理；frontmatter 与 title 行不会产生 4+ 连续换行，行为等价）
+- **First content Alone normalize, And then we’ll count it, and we’ll spell it** (Can’t count the results before aggregating: normalize Yes `\n{4,}` Collapse As `\n\n\n`, Statistics normalize It’s gonna be a `line_count` Inconsistent with actual number of lines, maximum difference 1 Okay/Message Block)
+- `includeFrontmatter: false` Time: `renderContent` Still (rendering the path) but `countWords`/`countLines` Call in branch only, `messageCount` Use only in branches → Statistical logic zero, output by bytes; all three are cited in branches, `noUnusedLocals` It’s not a misreported
+- Field name to follow existing YAML snake_case (`word_count`/`line_count`/`message_count`), no i18n Change
+- Return statement to the outermost level and no more whole `normalizeLineBreaks` (Correct content Separately; frontmatter and title Does the line come out? 4+ Lines change, behavioral equivalents)
 
-## 测试用例（conversation-to-markdown.test.ts）
+## Test Example (conversation-to-markdown.test.ts)
 
-构造最小 `ConversationResult` fixture（user / assistant / system / tool 各一条），测试：
+Construct Minimum `ConversationResult` fixture (user / assistant / system / tool - One article each) - Test:
 
-1. frontmatter 含三个新字段，且 `word_count`/`line_count` 与正文实际值一致
-2. `message_count` = 渲染出的消息块数（`---` 块数），system 消息不计
-3. tool 带图消息（`execution_output` + `aggregate_result` 含 image）计入
-4. 空 body 消息（空 `tether_browsing_display`）不计
-5. `includeFrontmatter: false` → 输出不含三个字段，且输出与改动前完全一致（逐字节对比）
+1. frontmatter with three new fields, and `word_count`/`line_count` Consistent with actual text values
+2. `message_count` = Number of rendering messages (`---` Blocks), system The news is out
+3. tool Bringing Messages (`execution_output` + `aggregate_result` Ham image)Account
+4. empty body Message (empty) `tether_browsing_display`)is excluded
+5. `includeFrontmatter: false` → Output does not contain three fields and is fully consistent with the changes (bytes))
 
-> fixture 需注意 `transformContent` 对 assistant 消息会处理 citations/content_references/math，最小 fixture 的 metadata 置空即可。`buildTimestamp` 依赖 `create_time`，测试 options 可设 `includeTimestamps: false` 简化断言。
+> fixture Attention `transformContent` for assistant Messages will be processed citations/content_references/math, Min fixture of metadata Just leave it empty.`buildTimestamp` Dependency `create_time`, test options Setable `includeTimestamps: false` Simplified assertion.
 
-## 验收要点
+## The point of acceptance
 
-1. `pnpm typecheck` 通过（`noUnusedLocals`/`noUnusedParameters` 无报错）
-2. `pnpm lint` 通过
-3. `pnpm test` 全绿（含新增 conversation-to-markdown.test.ts，且不破坏 stats.test.ts）
-4. `pnpm build` 成功
-5. `includeFrontmatter: false` 输出与改动前逐字节一致（有测试覆盖）
-6. `message_count` 恒等于导出文件中 `---` 消息块数量（与渲染逻辑同源）
+1. `pnpm typecheck` via (`noUnusedLocals`/`noUnusedParameters` No mistakes)
+2. `pnpm lint` via
+3. `pnpm test` All Green (including new conversation-to-markdown.test.ts, And don’t break it stats.test.ts)
+4. `pnpm build` Success
+5. `includeFrontmatter: false` Output is consistent with byte before change (tested over)
+6. `message_count` Constant equals export file `---` Number of message blocks (same as rendering logic))

@@ -1,11 +1,7 @@
 name: Release
 
-# Draft-first 发布流程：
-#   1. 推送 v* 标签 → 构建并创建「草稿」release，此时不会提交到任何商店，仓库维护者可以先复核产物
-#   2. 在 GitHub 上发布该草稿 → 触发 submit 任务，正式提交 Chrome Web Store 与 AMO
-#
-# 之所以拆成两阶段：草稿 release 本身不会触发 release 事件，
-# 因此「发布草稿」这一动作天然成为提交商店前的最后一道人工闸门。
+# A version tag builds a draft release for review.
+# Publishing that draft triggers store submission.
 
 on:
   push:
@@ -37,17 +33,16 @@ jobs:
           VERSION="${GITHUB_REF#refs/tags/v}"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
-          # 发布流程要求先改 package.json 再打标签；此处兜底校验，
-          # 避免标签与包版本不一致导致产物文件名与商店版本号错位。
+          # Require the package version to match the tag before naming artifacts.
           node -e "
             const fs = require('node:fs');
             const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
             const tag = '$VERSION';
             if (pkg.version !== tag) {
-              console.error('版本不一致：package.json=' + pkg.version + '，标签=' + tag);
+              console.error('Version mismatch: package.json=' + pkg.version + ', tag=' + tag);
               process.exit(1);
             }
-            console.log('版本校验通过：' + tag);
+            console.log('Version validation passed: ' + tag);
           "
 
       - run: pnpm install
@@ -110,7 +105,7 @@ jobs:
             echo "available=true" >> "$GITHUB_OUTPUT"
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Chrome 提交已跳过：缺少 CHROME_EXTENSION_ID / CHROME_PUBLISHER_ID / CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL / CHROME_SERVICE_ACCOUNT_PRIVATE_KEY 中的一项或多项"
+            echo "::notice::Chrome submission skipped: Missing CHROME_EXTENSION_ID / CHROME_PUBLISHER_ID / CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL / CHROME_SERVICE_ACCOUNT_PRIVATE_KEY of which one or more"
           fi
 
       - name: Submit to Chrome Web Store
@@ -121,21 +116,19 @@ jobs:
           CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL: ${{ secrets.CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL }}
           CHROME_SERVICE_ACCOUNT_PRIVATE_KEY: ${{ secrets.CHROME_SERVICE_ACCOUNT_PRIVATE_KEY }}
         run: |
-          # 私钥必须是带真实换行的 PEM。配置方式见 AGENTS.md：
+          # Use the raw multiline PEM, extracted with jq as shown below.
           #   jq -r .private_key key.json | gh secret set CHROME_SERVICE_ACCOUNT_PRIVATE_KEY
-          # 常见错误是直接拷贝 JSON 里的值（\n 为字面量）或传 base64(整个 JSON)，
-          # 两者都会在签名时报 "DECODER routines::unsupported"，此处提前拦截。
+          # Literal escaped newlines and base64-encoded JSON cause signing failures.
           if ! printf '%s' "$CHROME_SERVICE_ACCOUNT_PRIVATE_KEY" | grep -q '^-----BEGIN .*PRIVATE KEY-----'; then
-            echo "::error::CHROME_SERVICE_ACCOUNT_PRIVATE_KEY 不是 PEM（应以 -----BEGIN PRIVATE KEY----- 开头）。请用 jq -r .private_key 重新配置。"
+            echo "::error::CHROME_SERVICE_ACCOUNT_PRIVATE_KEY must start with -----BEGIN PRIVATE KEY-----. Extract the key with jq -r .private_key."
             exit 1
           fi
           if [ "$(printf '%s' "$CHROME_SERVICE_ACCOUNT_PRIVATE_KEY" | wc -l)" -lt 2 ]; then
-            echo "::error::CHROME_SERVICE_ACCOUNT_PRIVATE_KEY 只有单行，换行已丢失（JSON 里的 \\n 是字面量）。请用 jq -r .private_key 重新配置。"
+            echo "::error::CHROME_SERVICE_ACCOUNT_PRIVATE_KEY must contain real line breaks. Extract it with jq -r .private_key."
             exit 1
           fi
 
-          # 与另两个扩展保持一致的提交入口：wxt submit 会原样转发参数给
-          # publish-extension（版本由 package.json 的直接依赖 + pnpm.overrides 锁定）。
+          # WXT delegates submission to the CLI pinned by the pnpm override.
           npx wxt submit \
             --chrome-zip "dist/chatgpt-markdown-exporter-${VERSION}-chrome.zip" \
             --chrome-api-version v2 \
@@ -158,8 +151,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # 用本次 GitHub Release 的说明作为 AMO 的版本更新说明，
-          # 避免在仓库里重复维护一份 release notes。
+          # Use the GitHub release notes for AMO to avoid duplicate maintenance.
           gh release view "v${VERSION}" --json body -q .body > /tmp/release-notes.md
           node scripts/prepare-amo-metadata.mjs /tmp/amo-metadata.json /tmp/release-notes.md
 

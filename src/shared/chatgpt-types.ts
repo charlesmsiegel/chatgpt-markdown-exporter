@@ -20,15 +20,15 @@ export interface ApiConversationItem {
   title: string;
   create_time: number;
   update_time?: number;
-  /** null = 普通会话；`g-p-` = 项目会话；`g-`（非 g-p-）= 自定义 GPT 会话 */
+  /** null = Normal Session; `g-p-` = Item Session; `g-` (Not g-p-)= Custom GPT Conversation */
   gizmo_id?: string | null;
 }
 
-/* ---- 项目（snorlax gizmo） ----
- * 端点与字段事实见 research/project-api 分支的 docs/research/project-gizmo-api.md。 */
+/* ---- Project (snorlax gizmo) ----
+ * See peer and field facts research/project-api Branch docs/research/project-gizmo-api.md. */
 
-/* 只声明实际读取的字段。完整响应形状（instructions / num_interactions /
- * gizmo_type / memory_* 等）见 research 文档，用不到就不进类型。 */
+/* Only the field that is actually read is declared. Full response shape (instructions / num_interactions /
+ * gizmo_type / memory_* I’ll see you later research Document, Inactive Type. */
 export interface ApiProject {
   id: string;
   display?: {
@@ -37,13 +37,13 @@ export interface ApiProject {
   } | null;
 }
 
-/** 项目下拉用的精简形态（跨 context 共享） */
+/** Simplified form used under project (over time) context Share) */
 export interface Project {
   id: string;
   name: string;
 }
 
-/** sidebar 的列表项：真实响应是 `items[].gizmo.gizmo`，部分来源只有一层 `items[].gizmo` */
+/** sidebar : The real response is `items[].gizmo.gizmo`, Part of the source is only one layer `items[].gizmo` */
 export interface ApiProjectSidebarItem {
   gizmo?: {
     id?: string;
@@ -58,7 +58,7 @@ export interface ApiProjectSidebar {
   cursor?: string | null;
 }
 
-/** 项目会话列表项：时间字段是 **ISO 8601 字符串**（主列表是 epoch 秒） */
+/** Item session list entry: Time field is **ISO 8601 String** (Main list is epoch sec) */
 export interface ApiProjectConversationItem {
   id: string;
   title: string;

@@ -20,7 +20,7 @@ import {
   projectDirectoryName,
 } from '../../shared/files';
 import type { Project } from '../../shared/chatgpt-types';
-import { buildDownloadMessage } from '../../shared/download';
+import { activePath, saveArchive } from '../../shared/archive';
 import {
   isPingExporterPanelMessage,
   isRequestProjectListMessage,
@@ -37,14 +37,14 @@ export default defineContentScript({
   runAt: 'document_idle',
   main() {
     browser.runtime.sendMessage({ type: 'CONTENT_SCRIPT_READY' }).catch(() => {
-      // background 可能尚未就绪，不影响页面功能
+      // background Probably not ready, not affecting page functionality
     });
 
     try {
       mountCurrentExportButton(handleExportCurrentConversation);
     }
     catch (error) {
-      console.error('挂载导出按钮失败', error);
+      console.error('Could not add export button', error);
     }
 
     browser.runtime.onMessage.addListener((message: unknown) => {
@@ -72,7 +72,7 @@ export default defineContentScript({
             includeFrontmatter: message.includeFrontmatter,
             includeTimestamps: message.includeTimestamps,
             timestamp24h: message.timestamp24h,
-            fenceMessages: message.fenceMessages,
+            fenceMessages: message.fenceMessages, images: message.images, raw: message.raw,
           },
           message.project,
         );
@@ -128,10 +128,10 @@ export default defineContentScript({
 
     async function handleExportConversations(
       chatIds: string[],
-      options: MarkdownOptions,
+      options: MarkdownOptions & { images?: boolean; raw?: boolean },
       project?: Project,
     ): Promise<RuntimeResponse> {
-      // 项目导出时 Markdown 与 assets/ 都落在 <项目名>/ 下，两者必须用同一个目录名
+      // Keep Markdown and its assets under the same project directory.
       const assetPrefix = project ? `${projectDirectoryName(project)}/` : 'ChatGPT/';
       const files: Array<{ filename: string; content: string; data?: string }> = [];
       const failed: string[] = [];
@@ -139,13 +139,14 @@ export default defineContentScript({
       for (const chatId of chatIds) {
         try {
           const rawConversation = await fetchConversation(chatId);
+          const json = options.raw ? JSON.stringify(rawConversation) : undefined;
           const imageEntries: ImageFileEntry[] = [];
 
           try {
-            await resolveImagesAsFileRefs(rawConversation, imageEntries, assetPrefix);
+            if (options.images !== false) await resolveImagesAsFileRefs(activePath(rawConversation), imageEntries, assetPrefix);
           }
           catch {
-            showToast(`图片解析失败：${chatId}`, 'info');
+            showToast(`Could not retrieve images: ${chatId}`, 'info');
           }
 
           const conversation = processConversation(rawConversation);
@@ -161,6 +162,7 @@ export default defineContentScript({
             content: markdown,
           });
 
+          if (json) files.push({ filename: files[files.length - 1].filename.replace(/\.md$/, '.json'), content: json });
           for (const img of imageEntries) {
             files.push({ filename: img.filename, content: '', data: img.data });
           }
@@ -174,45 +176,38 @@ export default defineContentScript({
 
       if (files.length === 0) {
         const errMsg = failed[0] ?? t('panel.batchExportFailed');
-        showToast(`批量导出失败：${errMsg}`, 'error');
+        showToast(`Batch export failed: ${errMsg}`, 'error');
         return { ok: false, error: errMsg };
       }
 
-      const response = await browser.runtime.sendMessage(
-        buildDownloadMessage(
-          files,
-          project ? buildProjectZipFilename(project) : buildZipFilename(),
-          true,
-          Boolean(project),
-        ),
-      ) as RuntimeResponse;
+      const response = await saveArchive(files, project ? buildProjectZipFilename(project) : buildZipFilename(), Boolean(project));
 
       if (!response?.ok) {
-        showToast(`批量导出失败：${response?.error ?? t('panel.downloadFailed')}`, 'error');
+        showToast(`Batch export failed: ${response?.error ?? t('panel.downloadFailed')}`, 'error');
         return { ok: false, error: response?.error ?? t('panel.downloadFailed') };
       }
 
       if (failed.length > 0) {
-        showToast(`批量导出完成，${failed.length} 个会话导出失败`, 'info');
+        showToast(`Batch export finished. ${failed.length} conversations failed`, 'info');
       }
       else {
-        showToast(`批量导出完成，共 ${chatIds.length} 个会话`, 'success');
+        showToast(`Batch export finished. ${chatIds.length} conversations exported`, 'success');
       }
 
       return { ok: true };
     }
 
-    async function handleExportCurrentConversation(): Promise<void> {
+    async function handleExportCurrentConversation(images = true): Promise<void> {
       try {
         const chatId = getCurrentChatId();
         const rawConversation = await fetchConversation(chatId);
         const imageEntries: ImageFileEntry[] = [];
 
         try {
-          await resolveImagesAsFileRefs(rawConversation, imageEntries);
+          if (images) await resolveImagesAsFileRefs(activePath(rawConversation), imageEntries);
         }
         catch {
-          showToast('图片解析失败，将以纯文本方式导出', 'info');
+          showToast('Could not retrieve images. Exporting text only.', 'info');
         }
 
         const conversation = processConversation(rawConversation);
@@ -238,23 +233,17 @@ export default defineContentScript({
           files.push({ filename: img.filename, content: '', data: img.data });
         }
 
-        const response = await browser.runtime.sendMessage(
-          buildDownloadMessage(
-            files,
-            buildCurrentZipFilename(title, conversation.id),
-            true,
-          ),
-        ) as RuntimeResponse;
+        const response = await saveArchive(files, buildCurrentZipFilename(title, conversation.id));
 
         if (!response?.ok) {
-          showToast(`导出失败：${response?.error || '未知错误'}`, 'error');
+          showToast(`Export failed: ${response?.error || 'Unknown error'}`, 'error');
         }
         else {
-          showToast('导出成功', 'success');
+          showToast('Export complete', 'success');
         }
       }
       catch (error) {
-        showToast(`导出失败：${error instanceof Error ? error.message : '未知错误'}`, 'error');
+        showToast(`Export failed: ${error instanceof Error ? error.message : 'Unknown error'}`, 'error');
       }
     }
 

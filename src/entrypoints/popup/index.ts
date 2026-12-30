@@ -12,11 +12,11 @@ interface ConversationItem {
 interface State {
   conversations: ConversationItem[];
   projects: Project[];
-  /** '' = 全部会话 */
+  /** '' = All Sessions */
   selectedProjectId: string;
-  /** 项目模式下的翻页游标；null = 没有更多 */
+  /** Page-turner cursor under project mode; null = No more */
   cursor: string | null;
-  /** 项目列表加载失败时的可读错误；不影响批量导出 */
+  /** Readable error while loading the list; does not affect batch export */
   projectsError: string;
   selectedIds: Set<string>;
   isLoading: boolean;
@@ -58,7 +58,7 @@ refreshBtn.addEventListener('click', () => {
 });
 projectSelect.addEventListener('change', () => {
   state.selectedProjectId = projectSelect.value;
-  // 切换项目/切回全部会话都必须清空选择，否则会把上一个来源的会话一起导出
+  // Switch items/You must empty all sessions or you will export the previous session with the previous one
   state.selectedIds.clear();
   state.cursor = null;
   void loadConversations();
@@ -75,7 +75,7 @@ listEl.addEventListener('scroll', () => {
   }
 }, { passive: true });
 
-// 事件委托：勾选状态同步到 selectedIds，防止 render() 重建列表后丢失
+// Event commissioning: Checking Status Sync selectedIds, Prevention render() Missing after rebuilding list
 listEl.addEventListener('change', (event) => {
   const target = event.target as HTMLInputElement;
 
@@ -102,7 +102,7 @@ listEl.addEventListener('change', (event) => {
 i18nPopulate(document.body);
 void init();
 
-/** 首屏与翻页的页大小；与 background 无关，只决定一次拉多少条 */
+/** page size of the first screen and page; and background It’s not about how many you pull at once */
 const PAGE_SIZE = 20;
 
 type ListQuery = {
@@ -114,7 +114,7 @@ type ListQuery = {
 
 async function requestConversationPage(query: ListQuery): Promise<ConversationListResponse> {
   if (query.projectId) {
-    // 项目会话端点是 cursor 分页，offset/limit 不适用
+    // The session peer is cursor pagination, offset/limit Not applicable
     return browser.runtime.sendMessage({
       type: 'REQUEST_CONVERSATION_LIST',
       projectId: query.projectId,
@@ -129,8 +129,8 @@ async function requestConversationPage(query: ListQuery): Promise<ConversationLi
   });
 }
 
-/* 项目列表失败只影响下拉（只剩「全部会话」），批量导出照常可用；
- * 但错误必须让用户看见，否则「下拉里没有我的项目」无从判断原因。 */
+/* Failed list only affects dropdown (only)“All Sessions”), Batch export is always available;
+ * But the error must be seen by the user, otherwise“I don’t have a project in Lower Larry”I can’t judge why. */
 async function loadProjects(): Promise<void> {
   try {
     const result = await browser.runtime.sendMessage({ type: 'REQUEST_PROJECT_LIST' }) as ConversationListResponse;
@@ -168,13 +168,13 @@ function renderProjects(): void {
 async function init(): Promise<void> {
   setStatus(t('popup.connecting'));
 
-  // 先拿项目列表：失败也要在状态栏说明原因，否则「下拉里没有我的项目」无从判断
+  // Take the list first: failure must also be explained in the status bar, otherwise“I don’t have a project in Lower Larry”I can’t judge
   await loadProjects();
   await loadConversations();
 }
 
-/* 请求代次：切换项目/刷新时，仍在飞行中的旧请求其结果必须被丢弃，
- * 否则会出现「列表是旧项目的、projectId 是新的」这种串台。 */
+/* Request for replacement: Switch item/When refreshed, the results of the old requests that are still in flight must be discarded,
+ * Or else it will“List is the old item, projectId It’s new”This kind of a string. */
 let loadGeneration = 0;
 
 async function loadConversations(): Promise<void> {
@@ -215,7 +215,7 @@ async function loadConversations(): Promise<void> {
       setStatus(t('common.noConversations'), 'warning');
     }
     else if (state.projectsError) {
-      // 会话能正常导出，但项目下拉不可用，用户需要知道原因
+      // Sessions are exported normally, but not available under the item, and users need to know why
       setStatus(state.projectsError, 'error');
     }
     else {
@@ -227,8 +227,8 @@ async function loadConversations(): Promise<void> {
       return;
     }
 
-    // sendMessage 在 background 未就绪时会 reject，
-    // 不捕获则弹窗会永久停留在「正在连接⋯」，也没有重试入口
+    // sendMessage in background I’m not ready reject,
+    // If we don’t catch it, the bullet windows will stay forever“Connecting⋯”, And there’s no retrying the entrance
     setStatus(t('popup.loadFailedWithError', { error: error instanceof Error ? error.message : String(error) }), 'error');
   }
   finally {
@@ -282,8 +282,8 @@ async function loadMore(): Promise<void> {
   }
 }
 
-/* 两种来源的分页语义不同：普通列表按条数判断还有没有下一页，
- * 项目会话端点是 cursor 分页，只看服务端有没有给下一个游标。 */
+/* The symmetrical symmetry of the two sources: the normal list is the following page by number of bars,
+ * The session peer is cursor Page break, just to see if the service has given the next cursor. */
 function applyPaging(result: ConversationListResponse, pageSize: number): void {
   if (state.selectedProjectId) {
     state.cursor = result.cursor ?? null;
@@ -311,8 +311,8 @@ async function exportSelected(): Promise<void> {
   updateControls();
 
   try {
-    // 项目模式是「导出整个项目」：先把还没翻到的页拉完，
-    // 否则只导出滚动加载出来的那一部分，产物看起来完整其实缺页。
+    // Project mode is“Export the whole project”: Let’s finish the page that hasn’t been turned,
+    // Otherwise, the part that’s being carried by the scroll, the product looks completely missing.
     const chatIds = project
       ? await collectProjectChatIds(project)
       : getSelectedIds();
@@ -331,6 +331,8 @@ async function exportSelected(): Promise<void> {
       includeTimestamps: timestampsInput.checked,
       timestamp24h: timestamp24hInput.checked,
       fenceMessages: fenceInput.checked,
+      images: document.querySelector<HTMLInputElement>('#images')?.checked ?? true,
+      raw: document.querySelector<HTMLInputElement>('#raw')?.checked ?? false,
       ...(project ? { project } : {}),
     }) as { ok: boolean; error?: string };
 
@@ -350,8 +352,8 @@ async function exportSelected(): Promise<void> {
   }
 }
 
-/* 项目会话是 cursor 分页的，导出前必须把剩余页拉完。
- * 已加载的部分直接复用，避免重复请求第一页。 */
+/* The session of the project is cursor Page break, you must finish the rest before export.
+ * The loaded section is used directly to avoid repeating the first page of the request. */
 async function collectProjectChatIds(project: Project): Promise<string[]> {
   const ids = state.conversations.map(item => item.id);
   let cursor = state.cursor;
@@ -395,7 +397,7 @@ function setAllSelections(checked: boolean): void {
 }
 
 function getSelectedIds(): string[] {
-  // 按列表顺序返回，避免 Set 插入顺序与展示顺序不一致
+  // Return in the order of the list, avoid Set Inconsistent order of insertion and presentation
   return state.conversations
     .filter(conversation => state.selectedIds.has(conversation.id))
     .map(conversation => conversation.id);
@@ -449,7 +451,7 @@ function render(): void {
 }
 
 function updateControls(): void {
-  // 刷新按钮始终可用（作为初始化失败后的重试入口）
+  // Refresh button always available (as a retest entry after initialization failed))
   refreshBtn.disabled = state.isBusy || state.isLoading;
 
   const ready = state.contentReady && state.conversations.length > 0;
@@ -460,14 +462,14 @@ function updateControls(): void {
   exportBtn.disabled = state.isBusy || !ready;
 
   if (state.selectedProjectId) {
-    // 还有未加载的页时不能报出「N 个会话」，否则与实际导出数量不符
+    // And unloaded pages that can’t be reported“N Session”, Otherwise, the actual export quantity does not match
     exportLabelEl.textContent = state.hasMore
       ? t('popup.exportProject')
       : t('popup.exportProjectCount', { count: state.conversations.length });
     return;
   }
 
-  // 只选 1 个会话时，无图片等二进制资源会直接下载 .md，文案不能再声称导出 ZIP
+  // Select Only 1 When a session is held, the binary resource is downloaded without pictures .md, The case can’t claim to be exported ZIP
   const single = state.selectedIds.size === 1;
 
   exportLabelEl.textContent = t(single ? 'common.exportSelectedSingle' : 'common.exportSelectedZip');

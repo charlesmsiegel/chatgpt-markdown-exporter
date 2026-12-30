@@ -18,11 +18,11 @@ import {
 import { buildZipBlobFromEntries } from '../shared/zip';
 import type { NamedZipEntry } from '../shared/files';
 
-/* 一个项目常有 100–300 个会话，100 这个旧上限会让「导出整个项目」直接失败。
- * 真正的资源约束是 MAX_ZIP_TOTAL_BYTES（12MB），文件数上限只为防病态输入。 */
+/* There’s always a project 100–300 Session, 100 This old ceiling will be“Export the whole project”Direct Failure.
+ * The real resource constraint is MAX_ZIP_TOTAL_BYTES (256MB), The maximum number of files is only for pathological input. */
 const MAX_ZIP_FILES = 500;
-const MAX_TEXT_BYTES = 8 * 1024 * 1024;
-const MAX_ZIP_TOTAL_BYTES = 12 * 1024 * 1024;
+const MAX_TEXT_BYTES = 64 * 1024 * 1024;
+const MAX_ZIP_TOTAL_BYTES = 256 * 1024 * 1024;
 const CHATGPT_TAB_URL_PATTERNS = [
   'https://chatgpt.com/*',
   'https://chat.openai.com/*',
@@ -64,8 +64,8 @@ export default defineBackground(() => {
       return undefined;
     }
 
-    // 下载是异步的，必须把真实结果（成功/失败）返回给调用方，
-    // 否则大小超限、下载被拒等错误会被静默吞掉，调用方误报成功。
+    // Downloads are a step forward, and they must be the real result/Return to Caller,
+    // Otherwise, errors like size-out, download rejection will be swallowed silently, and the caller misreported the success.
     return handleDownloadMessage(message).catch(error => ({
       ok: false,
       error: error instanceof Error ? error.message : String(error),
@@ -90,8 +90,8 @@ export default defineBackground(() => {
     return { ok: true };
   }
 
-  /* 三个转发函数此前是逐段复制的三份「找标签页 → 探活 → sendMessage → 兜错」，
-   * 现在收敛成一个：差异只在载荷本身。 */
+  /* Three forward functions were previously copied paragraph by paragraph“Find Tabs → - The expedition → sendMessage → Wrong way”,
+   * Now the harvest is one: the difference is only in the payload itself. */
   async function forwardToChatGPTTab<T>(payload: object): Promise<T | { ok: false; error: string }> {
     const tabId = await findChatGPTTabId();
 
@@ -143,6 +143,7 @@ export default defineBackground(() => {
       includeTimestamps: request.includeTimestamps,
       timestamp24h: request.timestamp24h,
       fenceMessages: request.fenceMessages,
+      images: request.images, raw: request.raw,
       ...(request.project ? { project: request.project } : {}),
     });
   }
@@ -185,7 +186,7 @@ export default defineBackground(() => {
         return true;
       }
       catch {
-        // content script 尚未就绪，继续等待
+        // content script Not ready. Keep waiting
       }
 
       await new Promise(resolve => setTimeout(resolve, 100));
@@ -209,9 +210,9 @@ export default defineBackground(() => {
           return;
         }
 
-        // 安装/更新前已打开的标签页没有 content script，PING 永远失败，
-        // 需要主动注入（manifest 静态注入只对之后加载的页面生效）。
-        // 路径对应 WXT 打包产物：src/entrypoints/chatgpt.content → content-scripts/chatgpt.js
+        // Install/No tab opened before updating content script, PING Always fail,
+        // Need for a proactive injection (manifest Static injection only works on pages loaded after).
+        // Path Match WXT Pack the product: src/entrypoints/chatgpt.content → content-scripts/chatgpt.js
         try {
           await browser.scripting.executeScript({
             target: { tabId: tab.id },
@@ -220,12 +221,12 @@ export default defineBackground(() => {
           readyTabs.add(tab.id);
         }
         catch (injectError) {
-          console.error('注入导出脚本失败', injectError);
+          console.error('Could not inject export script', injectError);
         }
       }));
     }
     catch (error) {
-      console.error('为已打开页面注入导出按钮失败', error);
+      console.error('Could not add the export button to an open tab', error);
     }
   }
 
@@ -357,8 +358,8 @@ export default defineBackground(() => {
 
       browser.downloads.onChanged.addListener(handleChanged);
 
-      // 兜底超时：仅用于防止事件丢失时泄漏 Object URL。
-      // 下载完成/中断时 handleChanged 会提前清理，正常情况不会等到超时。
+      // End-of-the-pipe timeout: used only to prevent leakages in case of loss Object URL.
+      // Download completed/When interrupted handleChanged It’s gonna be cleaned up early. Normal things don’t wait for time.
       window.setTimeout(cleanup, 5 * 60_000);
     });
   }

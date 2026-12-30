@@ -13,14 +13,14 @@ export type MarkdownOptions = {
   includeFrontmatter: boolean;
   includeTimestamps: boolean;
   timestamp24h: boolean;
-  /** 每条消息渲染为围栏代码块（取代 `---` + `## 角色`）。见 ADR 2026-11-24-fenced-message-format */
+  /** Each message is republished as a fence code block (replaced) `---` + `## role `).See ADR 2026-11-24-fenced-message-format */
   fenceMessages: boolean;
 };
 
 export type MarkdownMetadata = {
   sourceUrl?: string;
   exportedAt?: string;
-  /** 项目导出时写入 frontmatter，普通导出不出现这两个字段 */
+  /** Write when exporting frontmatter, Normal Export does not appear */
   project?: Project;
 };
 
@@ -58,7 +58,7 @@ export function conversationToMarkdown(
   return `${frontmatter}# ${conversation.title}\n\n${normalizedContent}\n`;
 }
 
-/** 项目导出才有的两个字段；普通导出返回空数组，保证旧输出逐字节不变 */
+/** Two fields only available for export; normal export returns empty arrays to keep old output bytes unchanged */
 function projectFrontmatter(project?: MarkdownMetadata['project']): string[] {
   if (!project) {
     return [];
@@ -143,14 +143,14 @@ function renderSectionBlock(author: string, timestamp: string, body: string): st
     .join('\n\n');
 }
 
-/* 围栏消息块：整条消息（含角色名与时间）作为一个代码块。
+/* Fence message block: the whole message (with role names and time) as a code block.
  *
- * info string 固定为 `text` 而不是角色名 —— 中文角色名作 info string 会让
- * highlight.js 落到自动侦测并把正文误染成随机语言，Python-Markdown 系遇到
- * 带空格的作者名（`Plugin (name)`）还会把整块打散成段落。
- * 详见 ADR 2026-11-24-fenced-message-format 与 research/fence-info-string。
+ * info string Fixed to `text` Not a character name —— Chinese character info string Will let
+ * highlight.js It’s a random language, Python-Markdown I met him
+ * Author name with spaces (`Plugin (name)`)And you’ll break the whole piece into a paragraph.
+ * For more details ADR 2026-11-24-fenced-message-format and research/fence-info-string.
  *
- * 外层围栏长度按正文最长连续反引号 + 1，避免正文里的 ``` 提前闭合外层。 */
+ * The length of the outer fence is the maximum continuous inverted sign in the body + 1, Avoid Text ``` Early closing outer layer. */
 function renderFencedBlock(author: string, timestamp: string, body: string): string {
   const fence = '`'.repeat(Math.max(3, longestBacktickRun(body) + 1));
   const header = timestamp ? `${author} · ${timestamp}` : author;
@@ -370,7 +370,7 @@ function transformFootnotes(
 }
 
 function normalizeMath(input: string): string {
-  // 先把代码块/行内代码替换为占位符，避免误替换其中的 \[ \] \\( \\) 字面量
+  // Put the code block first/Line code is replaced with placeholder, avoiding the error of replacing the \[ \] \\( \\) Literal
   const codeFragments: string[] = [];
 
   const protectedText = input

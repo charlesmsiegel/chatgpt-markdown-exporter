@@ -10,15 +10,15 @@ import {
   isRequestProjectListMessage,
 } from './messages.ts';
 
-/* 这些类型守卫是 content script / background / popup 三个上下文之间的消息边界，
- * 一旦放宽会直接执行到非法载荷，因此逐条锁定。 */
+/* These types of guards are content script / background / popup Message boundary between three contexts,
+ * Once relaxed, the illegal payload is directly executed, so lock-in-the-art. */
 
 describe('isContentScriptReadyMessage', () => {
-  it('识别报到消息', () => {
+  it('Check in for incoming messages', () => {
     expect(isContentScriptReadyMessage({ type: 'CONTENT_SCRIPT_READY' })).toBe(true);
   });
 
-  it('拒绝其他类型与非对象', () => {
+  it('Reject other types and non-objects', () => {
     expect(isContentScriptReadyMessage({ type: 'OTHER' })).toBe(false);
     expect(isContentScriptReadyMessage(null)).toBe(false);
     expect(isContentScriptReadyMessage('CONTENT_SCRIPT_READY')).toBe(false);
@@ -26,47 +26,47 @@ describe('isContentScriptReadyMessage', () => {
 });
 
 describe('isPingExporterPanelMessage', () => {
-  it('识别 PING', () => {
+  it('Identification PING', () => {
     expect(isPingExporterPanelMessage({ type: 'PING_EXPORTER_PANEL' })).toBe(true);
   });
 
-  it('拒绝其他类型', () => {
+  it('Reject other types', () => {
     expect(isPingExporterPanelMessage({ type: 'DOWNLOAD_ZIP' })).toBe(false);
     expect(isPingExporterPanelMessage(undefined)).toBe(false);
   });
 });
 
 describe('isDownloadMessage', () => {
-  it('接受两种下载消息', () => {
+  it('Accept two download messages', () => {
     expect(isDownloadMessage({ type: 'DOWNLOAD_MARKDOWN' })).toBe(true);
     expect(isDownloadMessage({ type: 'DOWNLOAD_ZIP' })).toBe(true);
   });
 
-  it('拒绝非下载消息', () => {
+  it('Reject non-download messages', () => {
     expect(isDownloadMessage({ type: 'REQUEST_CONVERSATION_LIST' })).toBe(false);
     expect(isDownloadMessage([])).toBe(false);
   });
 });
 
 describe('isRequestConversationListMessage', () => {
-  it('识别列表请求', () => {
+  it('Identification List Request', () => {
     expect(isRequestConversationListMessage({ type: 'REQUEST_CONVERSATION_LIST' })).toBe(true);
   });
 
-  it('拒绝其他类型', () => {
+  it('Reject other types', () => {
     expect(isRequestConversationListMessage({ type: 'REQUEST_EXPORT_CONVERSATIONS' })).toBe(false);
   });
 });
 
 describe('isRequestExportConversationsMessage', () => {
-  it('识别带 chatIds 数组的导出请求', () => {
+  it('Identification belt chatIds Export request for arrays', () => {
     expect(isRequestExportConversationsMessage({
       type: 'REQUEST_EXPORT_CONVERSATIONS',
       chatIds: ['a'],
     })).toBe(true);
   });
 
-  it('缺少 chatIds 或非数组时拒绝', () => {
+  it('Missing chatIds Rejected when not array', () => {
     expect(isRequestExportConversationsMessage({ type: 'REQUEST_EXPORT_CONVERSATIONS' })).toBe(false);
     expect(isRequestExportConversationsMessage({
       type: 'REQUEST_EXPORT_CONVERSATIONS',
@@ -76,11 +76,11 @@ describe('isRequestExportConversationsMessage', () => {
 });
 
 describe('isNamedTextFile', () => {
-  it('接受 filename + content 字符串', () => {
+  it('Accept filename + content String', () => {
     expect(isNamedTextFile({ filename: 'a.md', content: '' })).toBe(true);
   });
 
-  it('拒绝缺字段或类型错误', () => {
+  it('Reject missing fields or type errors', () => {
     expect(isNamedTextFile({ filename: 'a.md' })).toBe(false);
     expect(isNamedTextFile({ filename: 1, content: 'x' })).toBe(false);
     expect(isNamedTextFile({ filename: 'a.md', content: 1 })).toBe(false);
@@ -89,58 +89,58 @@ describe('isNamedTextFile', () => {
 });
 
 describe('isNamedZipEntry', () => {
-  it('接受纯文本条目', () => {
+  it('Accept Pure Text Entry', () => {
     expect(isNamedZipEntry({ filename: 'a.md', content: 'x' })).toBe(true);
   });
 
-  it('接受带二进制数据的条目', () => {
+  it('Accept entries with binary data', () => {
     expect(isNamedZipEntry({ filename: 'a.png', content: '', data: 'base64' })).toBe(true);
   });
 
-  it('拒绝 filename / content 非字符串', () => {
+  it('Reject filename / content Nonstring', () => {
     expect(isNamedZipEntry({ filename: 1, content: 'x' })).toBe(false);
     expect(isNamedZipEntry({ filename: 'a.md', content: null })).toBe(false);
   });
 
-  it('data 可以是 undefined，但不能是其他类型', () => {
+  it('data - It could be undefined, But not the other type', () => {
     expect(isNamedZipEntry({ filename: 'a.md', content: 'x', data: undefined })).toBe(true);
     expect(isNamedZipEntry({ filename: 'a.md', content: 'x', data: 42 })).toBe(false);
   });
 
-  it('拒绝非对象', () => {
+  it('Reject non-object', () => {
     expect(isNamedZipEntry(null)).toBe(false);
     expect(isNamedZipEntry('a.md')).toBe(false);
   });
 });
 
 describe('isRequestProjectListMessage', () => {
-  it('识别项目列表请求', () => {
+  it('Identification of list of items requested', () => {
     expect(isRequestProjectListMessage({ type: 'REQUEST_PROJECT_LIST' })).toBe(true);
   });
 
-  it('拒绝其他类型与非对象', () => {
+  it('Reject other types and non-objects', () => {
     expect(isRequestProjectListMessage({ type: 'REQUEST_CONVERSATION_LIST' })).toBe(false);
     expect(isRequestProjectListMessage(null)).toBe(false);
     expect(isRequestProjectListMessage('REQUEST_PROJECT_LIST')).toBe(false);
   });
 });
 
-describe('项目维度的列表与导出请求', () => {
-  it('列表请求可以带 projectId 与 cursor', () => {
+describe('List of project dimensions and export requests', () => {
+  it('List request can be carried projectId and cursor', () => {
     expect(isRequestConversationListMessage({
       type: 'REQUEST_CONVERSATION_LIST',
       projectId: 'g-p-aaa',
       cursor: 'opaque',
     })).toBe(true);
 
-    // 首屏不带 cursor 也合法
+    // No front screens cursor It’s legal
     expect(isRequestConversationListMessage({
       type: 'REQUEST_CONVERSATION_LIST',
       projectId: 'g-p-aaa',
     })).toBe(true);
   });
 
-  it('导出请求可以带 project 上下文', () => {
+  it('Export request can be carried project Context', () => {
     expect(isRequestExportConversationsMessage({
       type: 'REQUEST_EXPORT_CONVERSATIONS',
       chatIds: ['c1'],
@@ -148,7 +148,7 @@ describe('项目维度的列表与导出请求', () => {
     })).toBe(true);
   });
 
-  it('列表请求的 projectId / cursor 类型不对时被拒绝', () => {
+  it('List of requested projectId / cursor Type rejected when not correct', () => {
     expect(isRequestConversationListMessage({
       type: 'REQUEST_CONVERSATION_LIST',
       projectId: 123,
@@ -159,7 +159,7 @@ describe('项目维度的列表与导出请求', () => {
     })).toBe(false);
   });
 
-  it('导出请求的 project 字段残缺时被拒绝', () => {
+  it('Export Request project Rejected when Fields are missing', () => {
     expect(isRequestExportConversationsMessage({
       type: 'REQUEST_EXPORT_CONVERSATIONS',
       chatIds: ['c1'],
@@ -172,7 +172,7 @@ describe('项目维度的列表与导出请求', () => {
     })).toBe(false);
   });
 
-  it('导出请求缺 chatIds 时仍被拒绝（即使带了 project）', () => {
+  it('Export request missing chatIds And it’s still rejected project)', () => {
     expect(isRequestExportConversationsMessage({
       type: 'REQUEST_EXPORT_CONVERSATIONS',
       project: { id: 'g-p-aaa', name: 'P' },

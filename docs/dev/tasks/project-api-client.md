@@ -1,5 +1,5 @@
 ---
-title: 项目侧类型与 API 客户端
+title: Project side type versus API Client
 id: task-005
 parent: 24
 issue: null
@@ -8,47 +8,47 @@ assignee: backend
 status: ready
 ---
 
-# task-005: 项目侧类型与 API 客户端
+# task-005: Project side type versus API Client
 
-## 目标
+## Goal
 
-新增项目（snorlax gizmo）相关的类型与 API 调用：项目列表、项目内会话列表，并把两种时间格式归一化。依据 `docs/dev/specs/project-export.md` §2、§3、§4.1。
+Add New Item (snorlax gizmo)Relevant type(s) API Call: List of items, list of sessions within the item and consolidate the two time formats `docs/dev/specs/project-export.md` §2, §3, §4.1.
 
-## 范围
+## Scope
 
-| 文件 | 操作 |
+| File | Operation |
 |---|---|
-| `src/shared/chatgpt-types.ts` | 增加 `ApiProjectSidebar` / `ApiProject` / `ApiProjectConversations`；`ApiConversationItem` 增加 `gizmo_id?: string \| null` |
-| `src/entrypoints/chatgpt.content/api.ts` | 新增 `fetchProjects()`、`fetchProjectConversations()`、`toEpochSeconds()` |
-| `src/entrypoints/chatgpt.content/api.test.ts` | 追加用例 |
+| `src/shared/chatgpt-types.ts` | Increase `ApiProjectSidebar` / `ApiProject` / `ApiProjectConversations`; `ApiConversationItem` Increase `gizmo_id?: string \| null` |
+| `src/entrypoints/chatgpt.content/api.ts` | Add `fetchProjects()`, `fetchProjectConversations()`, `toEpochSeconds()` |
+| `src/entrypoints/chatgpt.content/api.test.ts` | Additional Examples |
 
-## 实现要点
+## Elements for achievement
 
-1. `fetchProjects()`：`GET /gizmos/snorlax/sidebar?owned_only=true&conversations_per_gizmo=0&limit=50`
-   - cursor 翻页，`cursor` 为 `null`/缺失即终止
-   - 解包 `item.gizmo?.gizmo ?? item.gizmo`（双层嵌套，两种形态都存在）
-   - 用 `id.startsWith('g-p-')` 过滤，**不依赖** `gizmo_type`（该字段在会话对象上有 `null` / `"snorlax"` 两种说法）
-   - 输出 `{ id, name: display?.name || id, raw }`
-2. `fetchProjectConversations(projectId, cursor)`：`GET /gizmos/{id}/conversations?cursor=<cursor ?? 0>&limit=50`
-   - `limit` 固定 50（超过 422）
-   - 返回项时间为 ISO 字符串 → 用 `toEpochSeconds` 转成 epoch 秒
-   - **不得**用 `total` 判断结束
-3. `toEpochSeconds(value: number | string): number`：数字直接 `Math.floor`；字符串 `Date.parse/1000`
-4. 不得在 `/conversations` 上用 `gizmo_id` 参数（服务端静默忽略）
+1. `fetchProjects()`: `GET /gizmos/snorlax/sidebar?owned_only=true&conversations_per_gizmo=0&limit=50`
+   - cursor Turn page, `cursor` as `null`/End of missing
+   - Unpack `item.gizmo?.gizmo ?? item.gizmo` (Double-layered. Both forms exist)
+   - use `id.startsWith('g-p-')` Filter, **No dependent** `gizmo_type` (This field is on the session object `null` / `"snorlax"` Two things)
+   - output `{ id, name: display?.name || id, raw }`
+2. `fetchProjectConversations(projectId, cursor)`: `GET /gizmos/{id}/conversations?cursor=<cursor ?? 0>&limit=50`
+   - `limit` Fixed 50 (More than 422)
+   - Return entry time is ISO String → use `toEpochSeconds` Convert epoch sec
+   - **No way**use `total` The judgment is over
+3. `toEpochSeconds(value: number | string): number`: Number Direct `Math.floor`; String `Date.parse/1000`
+4. No, not here `/conversations` Use `gizmo_id` Parameters (service silently ignored))
 
-## 测试（依据 spec §8）
+## Test (based on spec §8)
 
-| 用例 | 断言 |
+| Example | The assertion |
 |---|---|
-| sidebar 双层嵌套 | `gizmo.gizmo` 与 `gizmo` 两种 fixture 都能解析出 id/name |
-| 非项目项 | 不含 `g-p-` 的项被过滤 |
-| 空 display | `name` 回退为 id |
-| cursor 翻页 | 两页数据合并，末页 `cursor: null` 终止 |
-| ISO 时间 | `2025-07-23T17:14:27.231284Z` → 正确 epoch 秒 |
-| epoch 时间 | 数字原样（含小数向下取整） |
-| limit | 请求 URL 含 `limit=50` |
+| sidebar Double-Standing Encoding | `gizmo.gizmo` and `gizmo` Two fixture It’s all clear id/name |
+| Non-project | Does Not Contain `g-p-` Items filtered |
+| empty display | `name` Back to id |
+| cursor Turn page | Two pages of data combined, end page `cursor: null` Termination |
+| ISO time | `2025-07-23T17:14:27.231284Z` → Correct epoch sec |
+| epoch time | Numbers as they stand (with decimals down)) |
+| limit | request URL Ham `limit=50` |
 
-## 验收
+## Acceptance and inspection
 
-- 单元测试全部离线（fixture + fake fetch），不访问网络
-- `pnpm typecheck && pnpm lint && pnpm test` 全绿，覆盖率 ≥ 90%
+- All unit tests offline (fixture + fake fetch), Do not access the network
+- `pnpm typecheck && pnpm lint && pnpm test` Full green, coverage ≥ 90%

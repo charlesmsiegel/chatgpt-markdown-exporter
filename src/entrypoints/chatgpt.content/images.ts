@@ -60,9 +60,9 @@ async function fetchImageBlob(assetPointer: string): Promise<{ blob: Blob; mimeT
   );
   const response = await fetch(download_url);
 
-  // 下载链接可能已过期（403/404）；不校验状态会把错误正文当成图片存入 assets/
+  // Downloading links may have expired (403/404); Unchecking the status will make the wrong body a picture assets/
   if (!response.ok) {
-    throw new Error(`资源下载失败：${response.status} ${response.statusText}`);
+    throw new Error(`Asset download failed: ${response.status} ${response.statusText}`);
   }
 
   const blob = await response.blob();
@@ -157,9 +157,9 @@ export async function resolveImagesAsFileRefs(
 
   for (const [pointer, resolved] of results) {
     const filename = generateAssetFilename(resolved.mimeType, usedFilenames, prefix);
-    // Markdown 内的图片引用必须相对 .md 文件所在目录：
-    // .md 与 assets/ 子目录始终在同一层级（如 ChatGPT/标题.md 与 ChatGPT/assets/xxx.png），
-    // 若引用带 ChatGPT/ 前缀，主流查看器（Typora/Obsidian/VS Code）会解析到错误位置导致断图。
+    // Markdown . The reference to the image must be relative .md File in Directory:
+    // .md and assets/ Subdirectories always have the same level (if) ChatGPT/Title.md and ChatGPT/assets/xxx.png),
+    // If Reference Tape ChatGPT/ Prefix, mainstream viewer (Typora/Obsidian/VS Code)You’ll resolve the break-up to the wrong position.
     const relativeRef = prefix ? filename.slice(prefix.length) : filename;
     pointerToFilename.set(pointer, relativeRef);
     imageEntries.push({ filename, data: resolved.base64 });
@@ -194,23 +194,20 @@ export async function resolveImagesAsFileRefs(
 async function downloadImages(pointers: string[]): Promise<Map<string, ResolvedImage>> {
   const results = new Map<string, ResolvedImage>();
 
-  const entries = await Promise.allSettled(
-    pointers.map(async (pointer) => {
-      const { blob, mimeType } = await fetchImageBlob(pointer);
-      const base64 = await blobToBase64(blob);
-
-      return { pointer, base64, mimeType } satisfies ResolvedImage;
-    }),
-  );
-
-  for (const entry of entries) {
-    if (entry.status === 'fulfilled') {
-      results.set(entry.value.pointer, entry.value);
-    }
-    else {
-      console.error('资源下载失败:', entry.reason);
+  let cursor = 0;
+  async function worker() {
+    while (cursor < pointers.length) {
+      const pointer = pointers[cursor++];
+      try {
+        const { blob, mimeType } = await fetchImageBlob(pointer);
+        const base64 = await blobToBase64(blob);
+        results.set(pointer, { pointer, base64, mimeType });
+      }
+      catch (error) {
+        console.error('Asset download failed:', error);
+      }
     }
   }
-
+  await Promise.all(Array.from({ length: Math.min(4, pointers.length) }, worker));
   return results;
 }

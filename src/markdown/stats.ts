@@ -1,14 +1,14 @@
 /**
- * 导出统计核心纯函数。
- * 仅依赖字符串参数，无副作用。
+ * Export statistical core pure function.
+ * Only string parameters, no side effects.
  */
 
 const HAN_RE = /\p{Script=Han}/gu;
 const CJK_PUNCT_RE = /[\u3000-\u303F\uFF00-\uFFEF]/g;
 
 /**
- * 统计文本字数：每个汉字计 1 词，其余部分按空白分词计词。
- * CJK 标点不计；英文标点附着单词不单独计数；不剥离 Markdown 语法。
+ * Number of words in the statistical text: per Han 1 Words, the rest of the text is divided by blanks.
+ * CJK Points are counted; English points are not counted separately; no separation Markdown Syntax:.
  */
 export function countWords(text: string): number {
   const hanCount = text.match(HAN_RE)?.length ?? 0;
@@ -20,7 +20,7 @@ export function countWords(text: string): number {
 }
 
 /**
- * 统计行数：尾部空白行被 trim 剔除，中间空行计入。
+ * Number of statistical lines: blank lines at the end trim Remove, empty rows included.
  */
 export function countLines(text: string): number {
   const trimmed = text.trim();

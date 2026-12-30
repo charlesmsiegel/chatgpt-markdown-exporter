@@ -2,16 +2,16 @@ import { fakeBrowser } from '@webext-core/fake-browser';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-// 测试环境补齐 WXT 自动导入与浏览器 API：
-// - defineBackground / defineContentScript 由 WXT 在构建时注入
-// - browser 使用官方 @webext-core/fake-browser（wxt 的依赖，支持 spy/reset）
+// Test Environment Completion WXT Auto Import and Browser API:
+// - defineBackground / defineContentScript by WXT Injection during construction
+// - browser Use of official @webext-core/fake-browser (wxt  Reliance, support  spy/reset)
 globalThis.defineBackground = (fn: unknown) => fn;
 globalThis.defineContentScript = (options: unknown) => options;
 globalThis.browser = fakeBrowser;
 
-/* fake-browser 2.x 的 runtime.sendMessage 只按 Chrome 回调语义等待返回 true 的监听器，
- * 而项目监听器返回 Promise；这里按 v1 语义恢复“等待监听器 Promise 取第一个结果”，
- * 让测试继续覆盖真实的消息处理逻辑。 */
+/* fake-browser 2.x of runtime.sendMessage Press only Chrome Back to semantics awaiting return true The listening device,
+ * And the project monitor returns Promise; Here v1 Semantic recovery of ”waiting for listening” Promise Take the first result”,
+ * Let the test continue to cover the true message processing logic. */
 fakeBrowser.runtime.sendMessage = (async (message: unknown) => {
   if (!fakeBrowser.runtime.onMessage.hasListeners()) {
     throw new Error('No listeners available');
@@ -22,14 +22,14 @@ fakeBrowser.runtime.sendMessage = (async (message: unknown) => {
   return results.find(result => result !== undefined);
 }) as never;
 
-/* i18n 统一后，界面文案通过 browser.i18n.getMessage 读取，
- * 而 fake-browser 的 i18n 实现是「直接抛错」的桩。
- * 这里按真实浏览器语义实现：读取构建产物 _locales 里的 messages.json，
- * 把 key 的点号展平为下划线，未知 key 返回空串（Chrome 与 Firefox 都如此）。 */
+/* i18n Once the interface file is unified, it’s passed browser.i18n.getMessage Read,
+ * And fake-browser of i18n - I’m on it“Throw the wrong thing”The stake.
+ * Here you can do it in the real browser syntax: read the construction product _locales - Yes messages.json,
+ * - Put it on key , the dots are pegged, unknown key Return empty string (Chrome and Firefox That’s all). */
 const defaultLocale = 'en';
 
 function loadTestMessages(): Record<string, { message: string }> {
-  // 直接读文案源（src/locales/*.json），避免依赖 wxt prepare 的产物
+  // Directly Read Document Source (src/locales/*.json), Avoid dependency wxt prepare  The products of the
   const out: Record<string, { message: string }> = {};
 
   try {
@@ -53,7 +53,7 @@ function loadTestMessages(): Record<string, { message: string }> {
     walk(nested, '');
   }
   catch {
-    // 文案源缺失不应让所有测试挂掉
+    // The missing files should not have all the tests hanging
   }
 
   return out;
@@ -81,7 +81,7 @@ i18nStub.getMessage = (key: string, substitutions?: string | string[]): string =
 
   const list = Array.isArray(substitutions) ? substitutions : [substitutions];
 
-  // Chrome 语义：$1..$9 按位置替换
+  // Chrome Semantics: $1..$9 Replace by Location
   return raw.replace(/\$(\d)/g, (match, index) => {
     const value = list[Number(index) - 1];
 
@@ -91,7 +91,7 @@ i18nStub.getMessage = (key: string, substitutions?: string | string[]): string =
 
 i18nStub.getUILanguage ??= () => defaultLocale;
 
-// jsdom 未实现 Object URL，而 background 的 Firefox 下载路径依赖它
+// jsdom Not achieved Object URL, And background of Firefox Download path depends on it
 if (typeof URL.createObjectURL !== 'function') {
   let objectUrlId = 0;
   const objectUrls = new Set<string>();
@@ -106,10 +106,10 @@ if (typeof URL.createObjectURL !== 'function') {
   };
 }
 
-// Node 22 下 fetch/Response 返回 Node 原生 Blob，而 jsdom 的 FileReader、
-// createObjectURL 只认 jsdom 自己的 Blob，导致 readAsDataURL 报
-// "parameter 1 is not of type 'Blob'"（Node 24 恰好兼容两者，因此仅在 CI 暴露）。
-// 真实浏览器只有一个 Blob 实现，这里是测试环境的实现分裂，需要抹平。
+// Node 22 Down fetch/Response return Node Native Blob, And jsdom of FileReader,
+// createObjectURL Only admit it jsdom Your own Blob, Result readAsDataURL Report
+// "parameter 1 is not of type 'Blob'" (Node 24 It’s perfect for both, so it’s just CI Exposure).
+// There’s only one real browser Blob It’s a test environment to divide. It needs to be leveled.
 const NativeBlob = globalThis.Blob;
 
 if (typeof globalThis.Response === 'function') {
@@ -118,7 +118,7 @@ if (typeof globalThis.Response === 'function') {
   globalThis.Response.prototype.blob = async function blob(): Promise<Blob> {
     const raw = await originalBlob.call(this);
 
-    // 已是当前环境的 Blob 实现时直接复用，避免多一次拷贝
+    // It’s already in the environment Blob Directly reuse when achieved, avoiding multiple copies
     if (raw instanceof NativeBlob) {
       return raw;
     }

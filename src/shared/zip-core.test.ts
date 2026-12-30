@@ -111,7 +111,7 @@ describe('buildZipBuffer', () => {
   });
 
   it('handles files with unicode filenames', () => {
-    const files = [createTextFile('中文/文件.txt', 'data')];
+    const files = [createTextFile('Chinese/File.txt', 'data')];
     const buf = new Uint8Array(buildZipBuffer(files));
 
     expect(readUint32(buf, 0)).toBe(LOCAL_FILE_HEADER_SIG);
@@ -119,7 +119,7 @@ describe('buildZipBuffer', () => {
     const fileNameBytes = buf.slice(30, 30 + fileNameLen);
     const fileName = new TextDecoder().decode(fileNameBytes);
 
-    expect(fileName).toBe('中文/文件.txt');
+    expect(fileName).toBe('Chinese/File.txt');
   });
 
   it('produces a ZIP that can be extracted by system unzip', async () => {

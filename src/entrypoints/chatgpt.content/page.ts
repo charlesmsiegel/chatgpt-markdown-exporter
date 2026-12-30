@@ -9,8 +9,8 @@ export function getChatIdFromUrl(): string | null {
 }
 
 export function isSharePage(): boolean {
-  // 包含 /share/<id>/continue（分享页的「继续对话」），
-  // 这类页面同样是分享数据，走 /conversation API 会 404。
+  // Organisation /share/<id>/continue (Share Pages“Continuation of dialogue”),
+  // These pages are also data sharing. Go /conversation API Yes 404.
   return location.pathname.startsWith('/share');
 }
 

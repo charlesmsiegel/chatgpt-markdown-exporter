@@ -10,8 +10,8 @@ export default tseslint.config(
     commaDangle: 'always-multiline',
   }),
   {
-    // WXT 产物目录为 dist/（wxt.config.ts 的 outDir）；
-    // 而 `*.mjs` 仅匹配根级（如 eslint.config.mjs 自身），scripts/*.mjs 仍会被 lint。
+    // WXT The product catalogue is dist/ (wxt.config.ts of outDir);
+    // And `*.mjs` Only match root levels (e. g.) eslint.config.mjs Self), scripts/*.mjs  Still will be  lint.
     ignores: ['node_modules/', 'dist/', '.output/', '.wxt/', 'coverage/', '*.mjs'],
   },
 );

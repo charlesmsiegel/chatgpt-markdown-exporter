@@ -2,12 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { fakeBrowser } from '@webext-core/fake-browser';
 import type { ApiConversation } from '../../shared/chatgpt-types';
 
-/* content script 是导出流程的编排层，测试重点是消息处理与两条导出路径：
- * - REQUEST_CONVERSATION_LIST：分页与全量拉取
- * - REQUEST_EXPORT_CONVERSATIONS：逐会话导出、部分失败容错、下载消息形态
- * - 当前会话导出：标题回退、分享页 sourceUrl
- *
- * 这里 mock 掉 api / images / markdown 边界，只验证编排逻辑与用户可见提示。 */
+/* Mock the API, image resolver and renderer to test export routing and feedback. */
 
 const mocks = vi.hoisted(() => ({
   fetchConversation: vi.fn(),
@@ -54,7 +49,7 @@ vi.mock('./process-conversation', () => ({
 
 type ContentHandler = (message: unknown) => unknown;
 
-/** 加载 content script 并返回它注册的 onMessage 处理器 */
+/** Load content script And return it registered onMessage Processor */
 async function loadContentScript(): Promise<ContentHandler> {
   vi.resetModules();
 
@@ -63,7 +58,7 @@ async function loadContentScript(): Promise<ContentHandler> {
   definition.main();
 
   return async (message: unknown) => {
-    // fake-browser 的 trigger 把每个监听器的返回值收集成数组
+    // fake-browser of trigger Collect the return values for each listening device into arrays
     const results = await fakeBrowser.runtime.onMessage.trigger(message, { id: 'test' }, () => {});
     return results[0];
   };
@@ -90,7 +85,7 @@ const processed = {
   conversationNodes: [],
 };
 
-describe('content script 消息处理', () => {
+describe('content script Message Processing', () => {
   beforeEach(() => {
     fakeBrowser.reset();
     vi.clearAllMocks();
@@ -105,19 +100,19 @@ describe('content script 消息处理', () => {
     vi.unstubAllGlobals();
   });
 
-  it('PING 直接返回 ok', async () => {
+  it('PING Go straight back ok', async () => {
     const handle = await loadContentScript();
 
     expect(await handle({ type: 'PING_EXPORTER_PANEL' })).toEqual({ ok: true });
   });
 
-  it('未知消息返回 undefined', async () => {
+  it('Can not open message undefined', async () => {
     const handle = await loadContentScript();
 
     expect(await handle({ type: 'UNKNOWN' })).toBeUndefined();
   });
 
-  it('启动时向 background 报到', async () => {
+  it('On Startup background Report to the station', async () => {
     const send = vi.fn(async () => undefined);
     fakeBrowser.runtime.sendMessage = send as never;
 
@@ -126,7 +121,7 @@ describe('content script 消息处理', () => {
     expect(send).toHaveBeenCalledWith({ type: 'CONTENT_SCRIPT_READY' });
   });
 
-  it('报到失败不影响脚本其余功能', async () => {
+  it('Failure to report does not affect the rest of the script', async () => {
     fakeBrowser.runtime.sendMessage = (async () => {
       throw new Error('background not ready');
     }) as never;
@@ -134,7 +129,7 @@ describe('content script 消息处理', () => {
     await expect(loadContentScript()).resolves.toBeTypeOf('function');
   });
 
-  it('挂载按钮抛错时只记录日志', async () => {
+  it('Logs only when the mounted button is thrown wrong', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     mocks.mountCurrentExportButton.mockImplementationOnce(() => {
       throw new Error('mount failed');
@@ -145,7 +140,7 @@ describe('content script 消息处理', () => {
     expect(consoleError).toHaveBeenCalled();
   });
 
-  it('带 offset/limit 的列表请求走分页接口', async () => {
+  it('- Yeah offset/limit The list requests a page break interface', async () => {
     mocks.fetchConversations.mockResolvedValue({ items: [{ id: 'a' }], total: 5 });
     const handle = await loadContentScript();
 
@@ -155,7 +150,7 @@ describe('content script 消息处理', () => {
     expect(response).toEqual({ ok: true, conversations: [{ id: 'a' }], total: 5 });
   });
 
-  it('不带分页参数的列表请求拉取全量（默认上限 100）', async () => {
+  it('List with no page breaks requests full size (default ceiling) 100)', async () => {
     mocks.fetchAllConversations.mockResolvedValue([{ id: 'a' }]);
     const handle = await loadContentScript();
 
@@ -165,7 +160,7 @@ describe('content script 消息处理', () => {
     expect(response).toEqual({ ok: true, conversations: [{ id: 'a' }] });
   });
 
-  it('列表请求失败时返回 ok:false 与错误信息', async () => {
+  it('Return when list request fails ok:false With error message', async () => {
     mocks.fetchConversations.mockRejectedValue(new Error('api down'));
     const handle = await loadContentScript();
 
@@ -174,17 +169,17 @@ describe('content script 消息处理', () => {
     expect(response).toEqual({ ok: false, error: 'api down' });
   });
 
-  it('列表请求抛出非 Error 时也能返回错误', async () => {
-    mocks.fetchConversations.mockRejectedValue('字符串错误');
+  it('List request for throwing out Error And then you can return the error', async () => {
+    mocks.fetchConversations.mockRejectedValue('String error');
     const handle = await loadContentScript();
 
     const response = await handle({ type: 'REQUEST_CONVERSATION_LIST', offset: 0, limit: 20 });
 
-    expect(response).toEqual({ ok: false, error: '字符串错误' });
+    expect(response).toEqual({ ok: false, error: 'String error' });
   });
 });
 
-describe('content script 批量导出', () => {
+describe('content script Batch export', () => {
   beforeEach(() => {
     fakeBrowser.reset();
     vi.clearAllMocks();
@@ -216,7 +211,17 @@ describe('content script 批量导出', () => {
     fenceMessages: false,
   };
 
-  it('单个会话无图片时直接请求下载 Markdown', async () => {
+  it('can include original JSON without fetching images', async () => {
+    const send = stubDownload();
+    const handle = await loadContentScript();
+    await handle({ ...exportOptions, images: false, raw: true });
+    expect(mocks.resolveImagesAsFileRefs).not.toHaveBeenCalled();
+    const zip = downloadMessage(send) as { files: Array<{ filename: string; content: string }> };
+    expect(zip.files[1].filename.endsWith('.json')).toBe(true);
+    expect(JSON.parse(zip.files[1].content)).toEqual(conversation());
+  });
+
+  it('Request downloading of single sessions when no pictures Markdown', async () => {
     const send = stubDownload();
     const handle = await loadContentScript();
 
@@ -226,7 +231,7 @@ describe('content script 批量导出', () => {
     expect(downloadMessage(send)).toMatchObject({ type: 'DOWNLOAD_MARKDOWN' });
   });
 
-  it.each([true, false])('把 fenceMessages=%s 原样透传给渲染层', async (flag) => {
+  it.each([true, false])('- Put it on fenceMessages=%s The original is passed to the rendering layer', async (flag) => {
     stubDownload();
     const handle = await loadContentScript();
 
@@ -238,7 +243,7 @@ describe('content script 批量导出', () => {
     expect(options.fenceMessages).toBe(flag);
   });
 
-  it('会话含图片时打包为 ZIP 并包含资源条目', async () => {
+  it('Pack Sessions with Pictures As ZIP and contains resource entries', async () => {
     mocks.resolveImagesAsFileRefs.mockImplementation(async (_conversation: unknown, entries: Array<{ filename: string; data: string }>) => {
       entries.push({ filename: 'ChatGPT/assets/x.png', data: 'data:image/png;base64,AAAA' });
     });
@@ -252,7 +257,7 @@ describe('content script 批量导出', () => {
     expect(message.files).toHaveLength(2);
   });
 
-  it('多个会话时合并打包为 ZIP', async () => {
+  it('Pack multiple sessions as ZIP', async () => {
     const send = stubDownload();
     const handle = await loadContentScript();
 
@@ -263,7 +268,7 @@ describe('content script 批量导出', () => {
     expect(message.files).toHaveLength(2);
   });
 
-  it('图片解析失败时降级为纯文本并提示', async () => {
+  it('Notify the user and fall back to text if image retrieval fails', async () => {
     mocks.resolveImagesAsFileRefs.mockRejectedValue(new Error('image fail'));
     const send = stubDownload();
     const handle = await loadContentScript();
@@ -274,7 +279,7 @@ describe('content script 批量导出', () => {
     expect(downloadMessage(send)).toMatchObject({ type: 'DOWNLOAD_MARKDOWN' });
   });
 
-  it('部分会话失败时仍导出成功的部分并提示失败数量', async () => {
+  it('Export the successful part and hint the number of failures when some sessions fail', async () => {
     mocks.fetchConversation
       .mockResolvedValueOnce(conversation('chat-1'))
       .mockRejectedValueOnce(new Error('chat-2 failed'));
@@ -291,7 +296,7 @@ describe('content script 批量导出', () => {
     );
   });
 
-  it('全部会话失败时返回 ok:false 且不下载', async () => {
+  it('Return when all sessions fail ok:false And don’t download', async () => {
     mocks.fetchConversation.mockRejectedValue(new Error('all failed'));
     const send = stubDownload();
     const handle = await loadContentScript();
@@ -302,17 +307,17 @@ describe('content script 批量导出', () => {
     expect(downloadMessage(send)).toBeUndefined();
   });
 
-  it('下载被拒绝时返回 ok:false 并提示', async () => {
-    fakeBrowser.runtime.sendMessage = (async () => ({ ok: false, error: '配额不足' })) as never;
+  it('Return when download is rejected ok:false And hint', async () => {
+    fakeBrowser.runtime.sendMessage = (async () => ({ ok: false, error: 'Quotas are inadequate' })) as never;
     const handle = await loadContentScript();
 
     const response = await handle(exportOptions);
 
-    expect(response).toEqual({ ok: false, error: '配额不足' });
+    expect(response).toEqual({ ok: false, error: 'Quotas are inadequate' });
     expect(mocks.showToast).toHaveBeenCalled();
   });
 
-  it('全部成功时提示成功', async () => {
+  it('Indicate success when all success', async () => {
     stubDownload();
     const handle = await loadContentScript();
 
@@ -321,7 +326,7 @@ describe('content script 批量导出', () => {
     expect(mocks.showToast).toHaveBeenCalledWith(expect.any(String), 'success');
   });
 
-  it('导出的 Markdown 使用 ChatGPT/ 前缀文件名与会话 id 作为 sourceUrl', async () => {
+  it('Export Markdown use ChatGPT/ Prefix file name for participation id As sourceUrl', async () => {
     mocks.resolveImagesAsFileRefs.mockImplementation(async (_conversation: unknown, entries: Array<{ filename: string; content: string; data?: string }>) => {
       entries.push({ filename: 'ChatGPT/assets/x.png', content: '', data: 'AAAA' });
     });
@@ -342,7 +347,7 @@ describe('content script 批量导出', () => {
   });
 });
 
-describe('content script 当前会话导出', () => {
+describe('content script Current Session Export', () => {
   beforeEach(() => {
     fakeBrowser.reset();
     vi.clearAllMocks();
@@ -354,7 +359,7 @@ describe('content script 当前会话导出', () => {
     mocks.getCurrentChatId.mockReturnValue('chat-1');
   });
 
-  /** 从按钮挂载回调中取出「导出当前会话」函数并执行 */
+  /** Take it out of the mounted backshow from the button“Export Current Session”Function and Execution */
   async function runCurrentExport() {
     const handle = await loadContentScript();
     void handle;
@@ -369,7 +374,7 @@ describe('content script 当前会话导出', () => {
     return send;
   }
 
-  it('无图片时直接下载单文件 Markdown', async () => {
+  it('Download single files directly when no pictures Markdown', async () => {
     const send = stubDownload();
 
     await runCurrentExport();
@@ -377,7 +382,7 @@ describe('content script 当前会话导出', () => {
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'DOWNLOAD_MARKDOWN' }));
   });
 
-  it('含图片时下载 ZIP 且文件名带 chatgpt- 前缀', async () => {
+  it('Downloads with pictures ZIP And file name belts chatgpt- Prefix', async () => {
     mocks.resolveImagesAsFileRefs.mockImplementation(async (_conversation: unknown, entries: Array<{ filename: string; content: string; data?: string }>) => {
       entries.push({ filename: 'assets/x.png', content: '', data: 'AAAA' });
     });
@@ -391,7 +396,7 @@ describe('content script 当前会话导出', () => {
     }));
   });
 
-  it('图片解析失败时降级为纯文本并提示', async () => {
+  it('Notify the user and fall back to text if image retrieval fails', async () => {
     mocks.resolveImagesAsFileRefs.mockRejectedValue(new Error('fail'));
     stubDownload();
 
@@ -400,7 +405,7 @@ describe('content script 当前会话导出', () => {
     expect(mocks.showToast).toHaveBeenCalledWith(expect.any(String), 'info');
   });
 
-  it('页内按钮固定不带围栏格式', async () => {
+  it('buttons on the page fixed without fence format', async () => {
     stubDownload();
 
     await runCurrentExport();
@@ -410,7 +415,7 @@ describe('content script 当前会话导出', () => {
     expect(options.fenceMessages).toBe(false);
   });
 
-  it('分享页使用当前页面 URL 作为 sourceUrl', async () => {
+  it('Use the current page for sharing pages URL As sourceUrl', async () => {
     mocks.getCurrentChatId.mockReturnValue('__share__share-1');
     stubDownload();
 
@@ -423,24 +428,24 @@ describe('content script 当前会话导出', () => {
     );
   });
 
-  it('下载失败时提示错误', async () => {
-    stubDownload({ ok: false, error: '下载失败原因' });
+  it('Error hinting when download failed', async () => {
+    stubDownload({ ok: false, error: 'Reason for download failure' });
 
     await runCurrentExport();
 
-    expect(mocks.showToast).toHaveBeenCalledWith(expect.stringContaining('下载失败原因'), 'error');
+    expect(mocks.showToast).toHaveBeenCalledWith(expect.stringContaining('Reason for download failure'), 'error');
   });
 
-  it('导出流程抛错时提示错误', async () => {
-    mocks.fetchConversation.mockRejectedValue(new Error('抓取失败'));
+  it('Error hint when exporting process error', async () => {
+    mocks.fetchConversation.mockRejectedValue(new Error('Capture failed'));
     stubDownload();
 
     await runCurrentExport();
 
-    expect(mocks.showToast).toHaveBeenCalledWith(expect.stringContaining('抓取失败'), 'error');
+    expect(mocks.showToast).toHaveBeenCalledWith(expect.stringContaining('Capture failed'), 'error');
   });
 
-  it('导出成功时提示成功', async () => {
+  it('Insert success when exporting successfully', async () => {
     stubDownload();
 
     await runCurrentExport();
@@ -448,9 +453,9 @@ describe('content script 当前会话导出', () => {
     expect(mocks.showToast).toHaveBeenCalledWith(expect.any(String), 'success');
   });
 
-  it('页面标题去掉 ChatGPT 后缀作为文件名', async () => {
+  it('Remove Page Title ChatGPT Postfix as filename', async () => {
     const originalTitle = document.title;
-    document.title = '我的会话 - ChatGPT';
+    document.title = 'My session - ChatGPT';
     mocks.resolveImagesAsFileRefs.mockImplementation(async (_conversation: unknown, entries: Array<{ filename: string; content: string; data?: string }>) => {
       entries.push({ filename: 'assets/x.png', content: '', data: 'AAAA' });
     });
@@ -460,7 +465,7 @@ describe('content script 当前会话导出', () => {
       await runCurrentExport();
 
       expect(send).toHaveBeenCalledWith(expect.objectContaining({
-        filename: expect.stringContaining('我的会话'),
+        filename: expect.stringContaining('My session'),
       }));
     }
     finally {
@@ -468,7 +473,7 @@ describe('content script 当前会话导出', () => {
     }
   });
 
-  it('页面标题为空时回退到会话标题', async () => {
+  it('Page title Back to Session Title when it is empty', async () => {
     const originalTitle = document.title;
     document.title = 'ChatGPT';
     const send = stubDownload();
@@ -487,10 +492,10 @@ describe('content script 当前会话导出', () => {
 });
 
 /* ------------------------------------------------------------------ */
-/*  项目维度（docs/dev/specs/project-export.md §4.2 / §6）              */
+/*  Project dimension (docs/dev/specs/project-export.md §4.2 / §6)              */
 /* ------------------------------------------------------------------ */
 
-describe('content script 项目维度', () => {
+describe('content script Project dimension', () => {
   beforeEach(() => {
     fakeBrowser.reset();
     vi.clearAllMocks();
@@ -513,7 +518,7 @@ describe('content script 项目维度', () => {
     includeTimestamps: false,
     timestamp24h: true,
     fenceMessages: false,
-    project: { id: 'g-p-aaa', name: '我的 项目' },
+    project: { id: 'g-p-aaa', name: 'My Project' },
   };
 
   function stubDownload() {
@@ -529,7 +534,7 @@ describe('content script 项目维度', () => {
       { type: string; filename?: string; file?: { filename: string }; files?: Array<{ filename: string }> };
   }
 
-  it('项目列表请求返回 content 侧拉到的项目', async () => {
+  it('Item list requests return content Side-to-side project', async () => {
     mocks.fetchProjects.mockResolvedValue([{ id: 'g-p-aaa', name: 'A' }]);
     const handle = await loadContentScript();
 
@@ -538,7 +543,7 @@ describe('content script 项目维度', () => {
     expect(response).toEqual({ ok: true, projects: [{ id: 'g-p-aaa', name: 'A' }] });
   });
 
-  it('项目列表拉取失败时返回错误而不是抛出', async () => {
+  it('Return error when the list of items has failed to pull instead of throw', async () => {
     mocks.fetchProjects.mockRejectedValue(new Error('403 forbidden'));
     const handle = await loadContentScript();
 
@@ -548,7 +553,7 @@ describe('content script 项目维度', () => {
     expect((response as { error: string }).error).toContain('403');
   });
 
-  it('列表请求带 projectId 时改走项目会话端点并透传 cursor', async () => {
+  it('List Request Belt projectId Change the session peer and pass through cursor', async () => {
     mocks.fetchProjectConversations.mockResolvedValue({
       items: [{ id: 'c1', title: 'T', create_time: 1 }],
       cursor: 'next',
@@ -571,7 +576,7 @@ describe('content script 项目维度', () => {
     });
   });
 
-  it('单会话项目导出仍打包为 ZIP（保留项目目录层级）', async () => {
+  it('Export single session items still packed as ZIP (Keep item directory level)', async () => {
     const send = stubDownload();
     const handle = await loadContentScript();
 
@@ -579,17 +584,17 @@ describe('content script 项目维度', () => {
 
     const message = downloadMessage(send);
 
-    // 单文件下载默认会拍平成 .md，但项目导出必须保留 <项目名>/ 目录与 ZIP 名，
-    // 否则「导出整个项目」的产物形态与规格 §5.1 不符
+    // Single file download will be taken even by default .md, But the export must be kept <Project name>/ Contents and ZIP name,
+    // Otherwise“Export the whole project”and the form and specification of the product §5.1 Not in line
     expect(message.type).toBe('DOWNLOAD_ZIP');
     expect(message.filename).toMatch(/^chatgpt-project-/);
-    expect(message.files?.[0].filename).toMatch(/^我的 项目\/\d{4}-\d{2}-\d{2}-Title\.md$/);
+    expect(message.files?.[0].filename).toMatch(/^My Project\/\d{4}-\d{2}-\d{2}-Title\.md$/);
   });
 
-  it('带项目导出时图片前缀与 frontmatter 都用项目上下文', async () => {
+  it('Picture prefix when taking project export frontmatter Use both project context', async () => {
     mocks.resolveImagesAsFileRefs.mockImplementation(
       async (_raw: unknown, entries: Array<{ filename: string; data: string }>) => {
-        entries.push({ filename: '我的 项目/assets/x.png', data: 'data:image/png;base64,AAAA' });
+        entries.push({ filename: 'My Project/assets/x.png', data: 'data:image/png;base64,AAAA' });
       },
     );
     const send = stubDownload();
@@ -600,21 +605,21 @@ describe('content script 项目维度', () => {
     expect(mocks.resolveImagesAsFileRefs).toHaveBeenCalledWith(
       expect.anything(),
       expect.anything(),
-      '我的 项目/',
+      'My Project/',
     );
     expect(mocks.conversationToMarkdown).toHaveBeenCalledWith(
       processed,
       expect.objectContaining({ fenceMessages: false }),
-      expect.objectContaining({ project: { id: 'g-p-aaa', name: '我的 项目' } }),
+      expect.objectContaining({ project: { id: 'g-p-aaa', name: 'My Project' } }),
     );
 
     const zip = downloadMessage(send);
 
     expect(zip.type).toBe('DOWNLOAD_ZIP');
-    expect(zip.filename).toMatch(/^chatgpt-project-我的 项目-/);
+    expect(zip.filename).toMatch(/^chatgpt-project-My Project-/);
   });
 
-  it('不带项目导出时仍是 ChatGPT/ 前缀与旧命名', async () => {
+  it('When not exported ChatGPT/ Prefix and old name', async () => {
     stubDownload();
     const handle = await loadContentScript();
 

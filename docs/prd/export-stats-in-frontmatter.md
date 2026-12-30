@@ -1,67 +1,67 @@
-# PRD：Markdown Frontmatter 导出统计信息
+# PRD: Markdown Frontmatter Export statistical information
 
-- 状态：已确认（2026-07-31）
-- 需求来源：用户反馈（长篇虚构小说作者，使用 ChatGPT 作为语法助手与进度监督员）
+- Status: Confirmed (2026-07-31)
+- Source of demand: User feedback (long fictional novel author, used) ChatGPT As a grammar assistant and progress monitor)
 
-## 背景
+## Background
 
-用户反馈摘录：
+User feedback extract:
 
-> 特别喜欢顶部的信息栏，一目了然，而且能按聊天真实名称保存文件……但要是能再加个字数统计、行数统计或者消息条数统计，那就更完美了。
+> Especially likes top-of-the-board information bar, which is obvious and saves files by chatting real names……But if we can add another word count, line count or message count count, it’s better.
 >
-> 我平时写长篇虚构小说，拿 ChatGPT 当语法助手和进度监督员，这个功能让我能把当天即兴聊过的所有对话一次性下载下来。
+> I write a long fictional novel. Take it ChatGPT As a grammar assistant and progress monitor, this function allows me to download all the conversations I had on the day.
 
-用户每天批量导出对话存档，希望在导出的 Markdown 顶部信息栏中直接看到对话规模统计（字数/行数/消息条数），用于快速了解当天工作量和检索定位。
+Users export batch files of conversations every day, hoping to export Markdown The dialogue scale statistics are visible directly in the top message bar (words)/line count/The number of messages) for quick reading of the day ’ s workload and retrieval and location.
 
-## 目标
+## Goal
 
-在导出的 Markdown **frontmatter 区**新增三个统计字段：
+Exported Markdown **frontmatter Sector**Add three new statistical fields:
 
-| 字段 | 含义 |
+| field | Meaning |
 |---|---|
-| `word_count` | 正文字数（英文按单词数，中文按字符数） |
-| `line_count` | 正文行数 |
-| `message_count` | 消息条数（用户 + 助手消息，不含系统/工具消息） |
+| `word_count` | Number of positive text (in words, in characters)) |
+| `line_count` | Text lines |
+| `message_count` | Messages (Users) + Assistant message, no system/Tool Message) |
 
-统计对象为**导出正文**（不含 frontmatter 本身），与用户实际看到的 Markdown 内容一致（即经过 `shouldSkipMessage` 过滤后的内容）。
+The object is**Export Body** (Does Not Contain frontmatter It’s in itself, with what the user actually sees Markdown Consistency (i.e., passing through) `shouldSkipMessage` Filtered Content).
 
-## 非目标
+## Non-target
 
-- 不做按日期筛选/批量按天导出（维持现状，用户明确暂缓）
-- 不改动导出面板 UI（统计信息只进 frontmatter）
-- 不新增单独的统计报告或图表
+- Do not filter by date/export batches by day (maintained as is, user is clearly suspended))
+- Do not change the Export Panel UI (Only statistical information frontmatter)
+- No separate statistical report or chart to be added
 
-## 需求详述
+## Detailed requirements
 
-### 1. 字数统计（word_count）
+### 1. Word Statistics (word_count)
 
-- **英文/数字**：按单词数统计（空格分隔的连续非空白字符序列计 1 个单词）
-- **中文**：按字符数统计（每个汉字计 1 字，中文标点不计）
-- **混合内容**：中文字符数 + 英文单词数（分别统计后相加）
+- **English/Numbers**: Counted by word (space-separated series of consecutive non-empty characters) 1 A word)
+- **Chinese**: By character (per Han) 1 Words, Chinese points)
+- **Mixed content**: Number of characters in Chinese + Number of words in English (in addition to the number of words in the separate series))
 
-> 口径细节（如标点、URL、代码块处理）由技术方案最终确定，但必须满足"英文按单词、中文按字符"的核心约定。
+> caliber details (e.g., points), URL, The code block processing) is finalized by the technology programme, but must be satisfied"English by word, Chinese by character"Core engagements.
 
-### 2. 行数统计（line_count）
+### 2. Statistics for rows (line_count)
 
-- 导出正文的总行数（按 `\n` 分割）
+- Number of lines exported to the body (by `\n` Split)
 
-### 3. 消息条数统计（message_count）
+### 3. Message Bar Count (message_count)
 
-- 统计最终渲染进 Markdown 的消息条数（与 `shouldSkipMessage` 过滤逻辑一致）
-- 用户（`user`）+ 助手（`assistant`）消息都计入；系统/工具消息不计入
-- 推荐口径：与导出内容中实际出现的消息块数量一致，保证"数字 = 看到的条数"
+- Statistics Final Rendering Markdown Number of messages (with `shouldSkipMessage` Filter Logic)
+- User (`user`)+ Assistant (`assistant`)Messages are recorded; systems/Tool message not counted
+- Recommended calibre: Same number of message blocks actually appearing in the exported content, guaranteed"Numbers = Number of bars seen"
 
-## 验收标准
+## Acceptance criteria
 
-1. 导出的 Markdown frontmatter 中新增 `word_count`、`line_count`、`message_count` 三个字段
-2. 纯英文文本：`word_count` = 单词数；纯中文文本：`word_count` = 汉字数
-3. `line_count` 与正文实际行数一致
-4. `message_count` 与导出的消息块数一致（系统/工具消息不计）
-5. 关闭 frontmatter 选项（`includeFrontmatter: false`）时不受影响
-6. 现有导出功能（批量 ZIP、文件名、内容格式）行为不变
+1. Export Markdown frontmatter Add `word_count`, `line_count`, `message_count` Three Fields
+2. English only: `word_count` = words; Chinese only: `word_count` = Number of characters
+3. `line_count` Consistent with actual lines in text
+4. `message_count` Same number of messages as exported (systems)/Tool message count)
+5. Close frontmatter Options (`includeFrontmatter: false`)Not at all
+6. Existing export function (volume) ZIP, File name, content format) behaviour remains unchanged
 
-## 里程碑
+## Milestones
 
-1. 技术方案 + ADR
-2. DAG 任务拆解 + Sub Issues
-3. TDD 实现 + 审查 + 合并
+1. Technical design + ADR
+2. DAG Job Dismantling + Sub Issues
+3. TDD implementation + Review + Merge

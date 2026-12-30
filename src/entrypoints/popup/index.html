@@ -1,10 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=380" />
-  <!-- WXT 会把此 <title> 作为 manifest 的 action.default_title，
-       这里写 __MSG_ 占位符才能跟随浏览器语言（与 wxt.config.ts 中保持一致）。 -->
+  <!-- WXT uses the title as the default toolbar label. -->
   <title>__MSG_extDefaultTitle__</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -169,31 +168,33 @@
     <div class="header">
       <div>
         <div class="title" data-i18n="popup.title">ChatGPT Exporter</div>
-        <div class="subtitle" data-i18n="popup.subtitle">批量导出面板</div>
+        <div class="subtitle" data-i18n="popup.subtitle">Batch Export Panel</div>
       </div>
     </div>
     <section class="section">
-      <label class="checkbox-row"><input data-role="frontmatter" type="checkbox" checked /><span data-i18n="options.frontmatter">包含 YAML frontmatter</span></label>
-      <label class="checkbox-row"><input data-role="timestamps" type="checkbox" /><span data-i18n="options.timestamps">包含消息时间</span></label>
-      <label class="checkbox-row"><input data-role="timestamp24h" type="checkbox" checked /><span data-i18n="options.timestamp24h">使用 24 小时制</span></label>
-      <label class="checkbox-row"><input data-role="fence" type="checkbox" /><span data-i18n="options.fenceMessages">每条消息渲染为围栏代码块</span></label>
+      <label class="checkbox-row"><input data-role="frontmatter" type="checkbox" checked /><span data-i18n="options.frontmatter">Include YAML frontmatter</span></label>
+      <label class="checkbox-row"><input data-role="timestamps" type="checkbox" /><span data-i18n="options.timestamps">Include message timestamps</span></label>
+      <label class="checkbox-row"><input data-role="timestamp24h" type="checkbox" checked /><span data-i18n="options.timestamp24h">Use 24-hour format</span></label>
+      <label class="checkbox-row"><input data-role="fence" type="checkbox" /><span data-i18n="options.fenceMessages">Render each message as a fenced code block</span></label>
+      <label class="checkbox-row"><input id="images" type="checkbox" checked /><span data-i18n="options.images">Include active branch images</span></label>
+      <label class="checkbox-row"><input id="raw" type="checkbox" /><span data-i18n="options.raw">Raw JSON (all branches and metadata)</span></label>
     </section>
     <section class="section">
       <div class="section-header">
-        <span data-role="section-title">批量导出</span>
-        <button class="secondary-button" type="button" data-role="refresh"><span data-i18n="common.refresh">加载 / 刷新</span></button>
+        <span data-role="section-title">Batch export</span>
+        <button class="secondary-button" type="button" data-role="refresh"><span data-i18n="common.refresh">Load / Refresh</span></button>
       </div>
       <div class="project-row">
         <select class="project-select" data-role="project"></select>
       </div>
       <div class="toolbar">
-        <button class="secondary-button" type="button" data-role="select-all"><span data-i18n="common.selectAll">全选</span></button>
-        <button class="secondary-button" type="button" data-role="clear-selection"><span data-i18n="common.clearSelection">清空</span></button>
+        <button class="secondary-button" type="button" data-role="select-all"><span data-i18n="common.selectAll">Select All</span></button>
+        <button class="secondary-button" type="button" data-role="clear-selection"><span data-i18n="common.clearSelection">Clear</span></button>
       </div>
       <div class="conversation-list" data-role="conversation-list"></div>
-      <button class="primary-button" type="button" data-role="export-selected"><span data-role="export-selected-label" data-i18n="common.exportSelectedZip">导出所选为 ZIP</span></button>
+      <button class="primary-button" type="button" data-role="export-selected"><span data-role="export-selected-label" data-i18n="common.exportSelectedZip">Export Selected as ZIP</span></button>
     </section>
-    <p class="status" data-role="status" data-i18n="popup.detecting">正在检测当前页面…</p>
+    <p class="status" data-role="status" data-i18n="popup.detecting">Detecting current page…</p>
   </div>
   <script type="module" src="./index.ts"></script>
 </body>

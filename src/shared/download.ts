@@ -2,16 +2,16 @@ import type { NamedTextFile, NamedZipEntry } from './files';
 import type { DownloadMarkdownMessage, DownloadZipMessage } from './messages';
 
 /**
- * 决定下载形式：
- * - 单个会话且没有图片等二进制资源 → 直接下载 .md，用户无需为单个文件解压
- * - 多个会话或含二进制资源 → 打包成一个 ZIP
+ * Decision on download format:
+ * - Single session without photo-level binary resources → Download Directly .md, User does not need to depress for single files
+ * - Multiple Sessions or Binary-Inclusion Resources → Pack it up ZIP
  */
 export function buildDownloadMessage(
   files: NamedZipEntry[],
   zipFilename: string,
   saveAs = true,
-  /* 项目导出必须保留目录层级与 ZIP 文件名：单个会话时拍平成 .md 会把
-   * `<项目名>/` 目录整个丢掉，产物与「导出整个项目」的语义不符。 */
+  /* The export of items must keep directory levels and ZIP File name: Average on single session .md Yes
+   * `<Project name>/` The catalogue was completely lost“Export the whole project”Semantics do not match. */
   forceZip = false,
 ): DownloadMarkdownMessage | DownloadZipMessage {
   const [only] = files;
@@ -35,7 +35,7 @@ export function buildDownloadMessage(
   };
 }
 
-/** 单文件下载时去掉 ZIP 内的目录层级（ChatGPT/标题.md → 标题.md） */
+/** Remove single file when downloading ZIP , and then click the (ChatGPT/Title.md → Title.md) */
 function basename(filename: string): string {
   return filename.slice(filename.lastIndexOf('/') + 1);
 }

@@ -15,19 +15,19 @@ describe('countWords', () => {
   });
 
   it('counts each han character as one word', () => {
-    expect(countWords('你好世界')).toBe(4);
+    expect(countWords('\u4f60\u597d\u4e16\u754c')).toBe(4);
   });
 
   it('ignores CJK punctuation', () => {
-    expect(countWords('你好，世界！')).toBe(4);
+    expect(countWords('\u4f60\u597d\uff0c\u4e16\u754c\uff01')).toBe(4);
   });
 
   it('mixes han characters and english words', () => {
-    expect(countWords('Hello世界')).toBe(3);
+    expect(countWords('Hello\u4e16\u754c')).toBe(3);
   });
 
   it('mixes han, CJK punctuation and english words', () => {
-    expect(countWords('好的，let me check')).toBe(5);
+    expect(countWords('\u597d\u7684\uff0clet me check')).toBe(5);
   });
 
   it('counts numbers as words', () => {
@@ -38,8 +38,8 @@ describe('countWords', () => {
     expect(countWords('Visit https://example.com now')).toBe(3);
   });
 
-  // 文档用例表期望 3，但按口径（/\s+/ 分词）为 `const / x / = / 1;` 共 4 段，
-  // 4 与伪代码口径一致（无空格连续串计 1 词），此处遵循口径。
+  // Document with an expected sample 3, But by caliber, (/\s+/ The semiword) is `const / x / = / 1;` Total 4 Paragraph,
+  // 4 Consistency with pseudo-code caliber (no space serial count) 1 This is the word.
   it('counts code spans by whitespace segments', () => {
     expect(countWords('`const x = 1;`')).toBe(4);
   });
@@ -65,7 +65,7 @@ describe('countWords', () => {
   });
 
   it('treats CJK punctuation as a separator between han and english', () => {
-    expect(countWords('你好。Hello')).toBe(3);
+    expect(countWords('\u4f60\u597d\u3002Hello')).toBe(3);
   });
 
   it('counts extension-B han characters', () => {

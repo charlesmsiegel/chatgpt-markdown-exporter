@@ -3,8 +3,8 @@ import { fakeBrowser } from '@webext-core/fake-browser';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-/* popup 是纯 DOM 模块：import 时即读取页面元素并注册监听器，
- * 因此用真实 index.html 作为夹具，保证选择器与生产 HTML 始终一致。 */
+/* popup It’s pure DOM Module: import Read and register the contents of the page and the listening device,
+ * So use the real thing index.html As a trap, make sure that the selection and production are done HTML Always. */
 
 const popupHtml = readFileSync(
   resolve(process.cwd(), 'src/entrypoints/popup/index.html'),
@@ -14,7 +14,7 @@ const popupHtml = readFileSync(
 function loadPopupDom(): void {
   const bodyHtml = popupHtml
     .slice(popupHtml.indexOf('<body>') + '<body>'.length, popupHtml.indexOf('</body>'))
-    // 只保留结构，脚本由测试自行 import
+    // Only keep the structure. Scripts are tested by themselves import
     .replace(/<script[\s\S]*?<\/script>/, '');
 
   document.body.innerHTML = bodyHtml;
@@ -30,13 +30,13 @@ function conversation(id: string, title = `title-${id}`) {
   return { id, title, create_time: 1_700_000_000 };
 }
 
-/** 等待 init() 的异步流程完成 */
+/** Wait init() ..the process of moving through the process is complete */
 async function flush(): Promise<void> {
   await vi.waitFor(() => {
     const list = document.querySelector('[data-role=\'conversation-list\']');
     if (!list) throw new Error('list missing');
   });
-  // 让 pending 的 promise 链（init → requestConversations）跑完
+  // Jean pending of promise Chain (init → requestConversations)Run
   await Promise.resolve();
   await Promise.resolve();
 }
@@ -70,8 +70,8 @@ function exportLabel(): string {
 function setMessageHandler(
   handler: (message: { type: string; offset?: number; limit?: number }) => unknown,
 ): ReturnType<typeof vi.fn> {
-  // 弹窗初始化会并行加载项目列表；与项目无关的用例默认返回空项目列表，
-  // 否则项目加载失败会占用状态栏，掩盖被测的会话列表状态。
+  // Initializing a bullet window loads a list of items in parallel; examples unrelated to the item are defaulted back to the empty list,
+  // Otherwise, the item failed to load will occupy the status bar to hide the detected session list status.
   const spy = vi.fn((message: { type: string; offset?: number; limit?: number }) => {
     if (message.type === 'REQUEST_PROJECT_LIST') {
       return Promise.resolve({ ok: true, projects: [] });
@@ -83,7 +83,7 @@ function setMessageHandler(
   return spy;
 }
 
-describe('popup 初始化', () => {
+describe('popup Initialize', () => {
   beforeEach(() => {
     fakeBrowser.reset();
   });
@@ -93,7 +93,7 @@ describe('popup 初始化', () => {
     document.body.innerHTML = '';
   });
 
-  it('加载成功后渲染会话列表与数量', async () => {
+  it('Load successfully rendering session list and number', async () => {
     setMessageHandler(async () => ({
       ok: true,
       conversations: [conversation('a'), conversation('b')],
@@ -108,7 +108,7 @@ describe('popup 初始化', () => {
     expect(sectionTitle()).not.toBe('');
   });
 
-  it('请求使用 offset=0 / limit=20（分页页大小）', async () => {
+  it('Request offset=0 / limit=20 (pagination Size)', async () => {
     const send = setMessageHandler(async () => ({ ok: true, conversations: [] }));
 
     await loadPopup();
@@ -117,7 +117,7 @@ describe('popup 初始化', () => {
     expect(send).toHaveBeenCalledWith({ type: 'REQUEST_CONVERSATION_LIST', offset: 0, limit: 20 });
   });
 
-  it('列表为空时提示无可导出会话', async () => {
+  it('List of empty hints not exported', async () => {
     setMessageHandler(async () => ({ ok: true, conversations: [], total: 0 }));
 
     await loadPopup();
@@ -127,19 +127,19 @@ describe('popup 初始化', () => {
     expect(statusText()).not.toBe('');
   });
 
-  it('连接失败时保留界面并显示错误', async () => {
-    setMessageHandler(async () => ({ ok: false, error: '连接失败' }));
+  it('Keep interface and show errors when connection failed', async () => {
+    setMessageHandler(async () => ({ ok: false, error: 'Connection failed' }));
 
     await loadPopup();
     await flush();
 
-    expect(statusText()).toBe('连接失败');
-    // 界面结构未被替换
+    expect(statusText()).toBe('Connection failed');
+    // Interface structure not replaced
     expect(q('[data-role=\'refresh\']')).toBeTruthy();
     expect(q('[data-role=\'export-selected\']')).toBeTruthy();
   });
 
-  it('连接失败时导出按钮保持禁用，刷新按钮可点（重试入口）', async () => {
+  it('Export buttons are disabled when connection failed, and refresh buttons are spotable (retry entry))', async () => {
     setMessageHandler(async () => ({ ok: false, error: 'x' }));
 
     await loadPopup();
@@ -149,7 +149,7 @@ describe('popup 初始化', () => {
     expect(q<HTMLButtonElement>('[data-role=\'refresh\']').disabled).toBe(false);
   });
 
-  it('请求抛异常时展示错误信息', async () => {
+  it('Request to display error information when dropping anomaly', async () => {
     setMessageHandler(async () => {
       throw new Error('network down');
     });
@@ -161,7 +161,7 @@ describe('popup 初始化', () => {
   });
 });
 
-describe('popup 选择与导出', () => {
+describe('popup Select and Export', () => {
   beforeEach(() => {
     fakeBrowser.reset();
   });
@@ -185,7 +185,7 @@ describe('popup 选择与导出', () => {
     return send;
   }
 
-  it('勾选后 selectedIds 记录，取消勾选后移除', async () => {
+  it('Check selectedIds Record, remove after unchecking', async () => {
     await loadWithConversations();
     const [first] = checkboxes();
 
@@ -195,7 +195,7 @@ describe('popup 选择与导出', () => {
     expect(q<HTMLSpanElement>('[data-role=\'export-selected-label\']').textContent).toBeTruthy();
   });
 
-  it('未选择任何会话时导出给出提示且不发请求', async () => {
+  it('Export hint when no session is selected and do not request', async () => {
     const send = await loadWithConversations();
     send.mockClear();
 
@@ -206,7 +206,7 @@ describe('popup 选择与导出', () => {
     expect(statusText()).not.toBe('');
   });
 
-  it('仅勾选 1 个会话时按钮文案切换为单会话导出', async () => {
+  it('Check Only 1 button text to export for single session', async () => {
     await loadWithConversations();
     const labelBefore = exportLabel();
     const [first] = checkboxes();
@@ -218,7 +218,7 @@ describe('popup 选择与导出', () => {
     expect(labelSingle).not.toBe(labelBefore);
   });
 
-  it('全选后按钮文案不是单会话文案', async () => {
+  it('The Post-Elective Button Text is not a single session text', async () => {
     await loadWithConversations();
 
     q<HTMLButtonElement>('[data-role=\'select-all\']').click();
@@ -234,7 +234,7 @@ describe('popup 选择与导出', () => {
     expect(exportLabel()).not.toBe(labelAll);
   });
 
-  it('全选勾选所有复选框', async () => {
+  it('Select All Checkboxes', async () => {
     await loadWithConversations();
 
     q<HTMLButtonElement>('[data-role=\'select-all\']').click();
@@ -242,7 +242,7 @@ describe('popup 选择与导出', () => {
     expect(checkboxes().every(box => box.checked)).toBe(true);
   });
 
-  it('清空取消所有勾选', async () => {
+  it('Empty Cancel All Checks', async () => {
     await loadWithConversations();
 
     q<HTMLButtonElement>('[data-role=\'select-all\']').click();
@@ -251,10 +251,10 @@ describe('popup 选择与导出', () => {
     expect(checkboxes().some(box => box.checked)).toBe(false);
   });
 
-  it('导出时按列表顺序提交 chatIds 并带上选项', async () => {
+  it('Submit it in list order when exporting chatIds & Add Options', async () => {
     const send = await loadWithConversations();
 
-    // 逆序勾选，验证提交顺序按列表而非点击顺序
+    // Check backwards, check submission order by list, not by clicking order
     const boxes = checkboxes();
     boxes[1].checked = true;
     boxes[1].dispatchEvent(new Event('change', { bubbles: true }));
@@ -278,7 +278,7 @@ describe('popup 选择与导出', () => {
     });
   });
 
-  it('导出成功后展示成功状态并恢复按钮可用', async () => {
+  it('Show success and restore buttons after export success', async () => {
     await loadWithConversations();
 
     q<HTMLButtonElement>('[data-role=\'select-all\']').click();
@@ -289,12 +289,12 @@ describe('popup 选择与导出', () => {
     expect(q<HTMLButtonElement>('[data-role=\'export-selected\']').disabled).toBe(false);
   });
 
-  it('导出失败时展示错误', async () => {
+  it('Show errors when exporting failed', async () => {
     const send = setMessageHandler(async (message) => {
       if (message.type === 'REQUEST_CONVERSATION_LIST') {
         return { ok: true, conversations: [conversation('a')], total: 1 };
       }
-      return { ok: false, error: '导出被拒绝' };
+      return { ok: false, error: 'Export denied' };
     });
 
     await loadPopup();
@@ -305,10 +305,10 @@ describe('popup 选择与导出', () => {
     await flush();
 
     expect(send).toHaveBeenCalled();
-    expect(statusText()).toBe('导出被拒绝');
+    expect(statusText()).toBe('Export denied');
   });
 
-  it('导出抛异常时展示错误且按钮不被卡死', async () => {
+  it('Show errors when exporting abnormally and buttons are not stuck', async () => {
     setMessageHandler(async (message) => {
       if (message.type === 'REQUEST_CONVERSATION_LIST') {
         return { ok: true, conversations: [conversation('a')], total: 1 };
@@ -326,7 +326,7 @@ describe('popup 选择与导出', () => {
     expect(q<HTMLButtonElement>('[data-role=\'export-selected\']').disabled).toBe(false);
   });
 
-  it('frontmatter / 时间选项跟随复选框状态', async () => {
+  it('frontmatter / Time Options Follow check box status', async () => {
     const send = await loadWithConversations();
 
     q<HTMLInputElement>('[data-role=\'frontmatter\']').checked = false;
@@ -346,7 +346,7 @@ describe('popup 选择与导出', () => {
     });
   });
 
-  it('围栏选项默认关闭，勾选后随导出请求提交', async () => {
+  it('Fence options are closed by default, and after ticking, export requests are submitted', async () => {
     const send = await loadWithConversations();
 
     const fence = q<HTMLInputElement>('[data-role=\'fence\']');
@@ -366,7 +366,7 @@ describe('popup 选择与导出', () => {
   });
 });
 
-describe('popup 分页与刷新', () => {
+describe('popup pagination & Refresh', () => {
   beforeEach(() => {
     fakeBrowser.reset();
   });
@@ -376,7 +376,7 @@ describe('popup 分页与刷新', () => {
     document.body.innerHTML = '';
   });
 
-  it('首屏满 20 条时滚动到底部触发加载更多', async () => {
+  it('Full Head 20 Scroll bottom triggers more loads on bars', async () => {
     const firstPage = Array.from({ length: 20 }, (_, index) => conversation(`a-${index}`));
     const send = setMessageHandler(async (message) => {
       const offset = message.offset ?? 0;
@@ -389,7 +389,7 @@ describe('popup 分页与刷新', () => {
     await flush();
 
     const list = q<HTMLDivElement>('[data-role=\'conversation-list\']');
-    // jsdom 中滚动尺寸恒为 0，直接构造触底条件
+    // jsdom Medium Scroll Size Constantly As 0, Directly Construct Bottom Conditions
     Object.defineProperty(list, 'scrollTop', { value: 1000, configurable: true });
     Object.defineProperty(list, 'clientHeight', { value: 500, configurable: true });
     Object.defineProperty(list, 'scrollHeight', { value: 1000, configurable: true });
@@ -403,7 +403,7 @@ describe('popup 分页与刷新', () => {
     expect(send.mock.calls.some(call => (call[0] as { offset?: number }).offset === 20)).toBe(true);
   });
 
-  it('不足 20 条时不再请求下一页', async () => {
+  it('Insufficient 20 No more requests for next page on the article', async () => {
     const send = setMessageHandler(async () => ({
       ok: true,
       conversations: [conversation('a')],
@@ -420,7 +420,7 @@ describe('popup 分页与刷新', () => {
     list.dispatchEvent(new Event('scroll'));
     await flush();
 
-    // 只数列表请求：初始化还会额外发一次项目列表请求，与分页无关
+    // Only list request: initialization will be followed by an additional request for list, unrelated to page break
     const listCalls = send.mock.calls.filter(
       call => (call[0] as { type?: string }).type === 'REQUEST_CONVERSATION_LIST',
     );
@@ -428,7 +428,7 @@ describe('popup 分页与刷新', () => {
     expect(listCalls).toHaveLength(1);
   });
 
-  it('刷新清空列表并重新请求第一页', async () => {
+  it('Refresh empty list and rerequest first page', async () => {
     const send = setMessageHandler(async () => ({
       ok: true,
       conversations: [conversation('a')],
@@ -449,7 +449,7 @@ describe('popup 分页与刷新', () => {
     expect(listCalls.every(call => (call[0] as { offset?: number }).offset === 0)).toBe(true);
   });
 
-  it('刷新会清空已选会话', async () => {
+  it('Refresh emptied selected session', async () => {
     const send = setMessageHandler(async (message) => {
       if (message.type === 'REQUEST_CONVERSATION_LIST') {
         return { ok: true, conversations: [conversation('a')], total: 1 };
@@ -464,7 +464,7 @@ describe('popup 分页与刷新', () => {
     q<HTMLButtonElement>('[data-role=\'refresh\']').click();
     await flush();
 
-    // 清空后导出按钮再次点击应提示未选择
+    // & Empty Export buttons
     send.mockClear();
     q<HTMLButtonElement>('[data-role=\'export-selected\']').click();
     await flush();
@@ -475,14 +475,14 @@ describe('popup 分页与刷新', () => {
     expect(exportCall).toBeUndefined();
   });
 
-  it('加载更多失败时展示错误但保留已有列表', async () => {
+  it('Show errors while loading more failed but keep existing list', async () => {
     const firstPage = Array.from({ length: 20 }, (_, index) => conversation(`a-${index}`));
     let listCalls = 0;
     setMessageHandler(async (message) => {
       if (message.type !== 'REQUEST_CONVERSATION_LIST') return { ok: true };
       listCalls += 1;
       if (listCalls === 1) return { ok: true, conversations: firstPage, total: 40 };
-      return { ok: false, error: '加载更多失败' };
+      return { ok: false, error: 'Loading more failed' };
     });
 
     await loadPopup();
@@ -495,13 +495,13 @@ describe('popup 分页与刷新', () => {
     list.dispatchEvent(new Event('scroll'));
 
     await vi.waitFor(() => {
-      expect(statusText()).toBe('加载更多失败');
+      expect(statusText()).toBe('Loading more failed');
     });
 
     expect(rows()).toHaveLength(20);
   });
 
-  it('渲染标题为空时回退显示会话 id', async () => {
+  it('Rendering title Rewinds sessions when empty id', async () => {
     setMessageHandler(async () => ({
       ok: true,
       conversations: [{ id: 'no-title', title: '', create_time: 1_700_000_000 }],
@@ -514,7 +514,7 @@ describe('popup 分页与刷新', () => {
     expect(rows()[0].textContent).toContain('no-title');
   });
 
-  it('缺少时间字段时显示无时间信息', async () => {
+  it('Show no time information when time fields are missing', async () => {
     setMessageHandler(async () => ({
       ok: true,
       conversations: [{ id: 'a', title: 'A', create_time: 0 }],
@@ -527,7 +527,7 @@ describe('popup 分页与刷新', () => {
     expect(rows()[0].querySelector('.conversation-meta')?.textContent).toBeTruthy();
   });
 
-  it('渲染时恢复已勾选状态（列表重建不丢选择）', async () => {
+  it('Restore ticked status when rendering (list reconstruction does not discard selection))', async () => {
     const firstPage = Array.from({ length: 20 }, (_, index) => conversation(`a-${index}`));
     setMessageHandler(async (message) => {
       if (message.type !== 'REQUEST_CONVERSATION_LIST') return { ok: true };
@@ -558,7 +558,7 @@ describe('popup 分页与刷新', () => {
   });
 });
 
-describe('popup 边界分支', () => {
+describe('popup Border branch', () => {
   beforeEach(() => {
     fakeBrowser.reset();
   });
@@ -582,7 +582,7 @@ describe('popup 边界分支', () => {
     return send;
   }
 
-  it('change 事件来自非复选框时被忽略', async () => {
+  it('change Event ignored when not checked', async () => {
     await loadWithConversations();
 
     const list = q<HTMLDivElement>('[data-role=\'conversation-list\']');
@@ -593,7 +593,7 @@ describe('popup 边界分支', () => {
     expect(() => other.dispatchEvent(new Event('change', { bubbles: true }))).not.toThrow();
   });
 
-  it('复选框缺少 chatId 时被忽略', async () => {
+  it('Checkbox missing chatId Ignored', async () => {
     await loadWithConversations();
 
     const list = q<HTMLDivElement>('[data-role=\'conversation-list\']');
@@ -603,7 +603,7 @@ describe('popup 边界分支', () => {
 
     expect(() => orphan.dispatchEvent(new Event('change', { bubbles: true }))).not.toThrow();
 
-    // 选择未变化：导出按钮点击后仍提示未选择
+    // Select Unchanged: Still hints after the export button clicks
     const send = fakeBrowser.runtime.sendMessage as unknown as ReturnType<typeof vi.fn>;
     send.mockClear();
     q<HTMLButtonElement>('[data-role=\'export-selected\']').click();
@@ -615,7 +615,7 @@ describe('popup 边界分支', () => {
     expect(exportCall).toBeUndefined();
   });
 
-  it('全选跳过缺少 chatId 的复选框', async () => {
+  it('All selected to skip missing chatId check box', async () => {
     await loadWithConversations();
 
     const list = q<HTMLDivElement>('[data-role=\'conversation-list\']');
@@ -629,7 +629,7 @@ describe('popup 边界分支', () => {
     expect(checkboxes()[0].checked).toBe(true);
   });
 
-  it('初始化时 sendMessage 抛非 Error 使用默认文案', async () => {
+  it('When initializing sendMessage You’re not gonna get away with this Error Use default file', async () => {
     setMessageHandler(async () => {
       throw 'string failure';
     });
@@ -640,7 +640,7 @@ describe('popup 边界分支', () => {
     });
   });
 
-  it('导出时 sendMessage 抛非 Error 也能展示错误', async () => {
+  it('When exporting sendMessage You’re not gonna get away with this Error And you can show them wrongs', async () => {
     setMessageHandler(async (message) => {
       if (message.type === 'REQUEST_CONVERSATION_LIST') {
         return { ok: true, conversations: [conversation('a')], total: 1 };
@@ -659,7 +659,7 @@ describe('popup 边界分支', () => {
     expect(q<HTMLButtonElement>('[data-role=\'export-selected\']').disabled).toBe(false);
   });
 
-  it('刷新时 sendMessage 抛异常展示错误且按钮恢复', async () => {
+  it('Refresh sendMessage Drop abnormal display error and resume button', async () => {
     let listCalls = 0;
     setMessageHandler(async (message) => {
       if (message.type !== 'REQUEST_CONVERSATION_LIST') return { ok: true };
@@ -678,13 +678,13 @@ describe('popup 边界分支', () => {
     expect(q<HTMLButtonElement>('[data-role=\'refresh\']').disabled).toBe(false);
   });
 
-  it('刷新返回失败时展示错误', async () => {
+  it('Show errors when refreshing back failed', async () => {
     let listCalls = 0;
     setMessageHandler(async (message) => {
       if (message.type !== 'REQUEST_CONVERSATION_LIST') return { ok: true };
       listCalls += 1;
       if (listCalls === 1) return { ok: true, conversations: [conversation('a')], total: 1 };
-      return { ok: false, error: '刷新失败' };
+      return { ok: false, error: 'Refresh failed' };
     });
 
     await loadPopup();
@@ -692,11 +692,11 @@ describe('popup 边界分支', () => {
 
     q<HTMLButtonElement>('[data-role=\'refresh\']').click();
     await vi.waitFor(() => {
-      expect(statusText()).toBe('刷新失败');
+      expect(statusText()).toBe('Refresh failed');
     });
   });
 
-  it('刷新返回空列表时提示无可导出会话', async () => {
+  it('Cint is not exported when refreshing empty list', async () => {
     let listCalls = 0;
     setMessageHandler(async (message) => {
       if (message.type !== 'REQUEST_CONVERSATION_LIST') return { ok: true };
@@ -715,7 +715,7 @@ describe('popup 边界分支', () => {
     });
   });
 
-  it('加载更多时抛出异常展示带原因的错误', async () => {
+  it('Throwing an abnormal display error when loading more', async () => {
     const firstPage = Array.from({ length: 20 }, (_, index) => conversation(`a-${index}`));
     let listCalls = 0;
     setMessageHandler(async (message) => {
@@ -740,7 +740,7 @@ describe('popup 边界分支', () => {
     expect(rows()).toHaveLength(20);
   });
 
-  it('加载更多返回满页时继续保留 hasMore', async () => {
+  it('Keep when more returns full page load hasMore', async () => {
     const firstPage = Array.from({ length: 20 }, (_, index) => conversation(`a-${index}`));
     const secondPage = Array.from({ length: 20 }, (_, index) => conversation(`b-${index}`));
     setMessageHandler(async (message) => {
@@ -765,7 +765,7 @@ describe('popup 边界分支', () => {
     });
   });
 
-  it('加载中再次滚动不会重复请求', async () => {
+  it('Rerolling does not repeat request', async () => {
     const firstPage = Array.from({ length: 20 }, (_, index) => conversation(`a-${index}`));
     let listCalls = 0;
     setMessageHandler(async (message) => {
@@ -786,11 +786,11 @@ describe('popup 边界分支', () => {
     list.dispatchEvent(new Event('scroll'));
     await flush();
 
-    // 首次初始化 + 一次加载更多
+    // Initialization + Load more at a time
     expect(listCalls).toBe(2);
   });
 
-  it('缺少必要 DOM 元素时抛出可读错误', async () => {
+  it('Lack of need DOM Throw readable error when element', async () => {
     vi.resetModules();
     document.body.innerHTML = '<div></div>';
 
@@ -799,10 +799,10 @@ describe('popup 边界分支', () => {
 });
 
 /* ------------------------------------------------------------------ */
-/*  项目选择器（docs/dev/specs/project-export.md §6）                   */
+/*  Item Selector (docs/dev/specs/project-export.md §6)                   */
 /* ------------------------------------------------------------------ */
 
-describe('popup 项目维度', () => {
+describe('popup Project dimension', () => {
   beforeEach(() => {
     fakeBrowser.reset();
   });
@@ -816,7 +816,7 @@ describe('popup 项目维度', () => {
     return { id, name };
   }
 
-  /** 列表与项目两路请求各自返回不同数据 */
+  /** List and project request for return of different data */
   function setProjectAwareHandler(
     projects: Array<{ id: string; name: string }>,
     conversationsFor: (options: { projectId?: string }) => Array<{ id: string; title: string; create_time: number }>,
@@ -849,9 +849,9 @@ describe('popup 项目维度', () => {
     await flush();
   }
 
-  it('下拉首项是「全部会话」，其后是项目名', async () => {
+  it('First step down is“All Sessions”, Then there’s the project name', async () => {
     setProjectAwareHandler(
-      [project('g-p-a', '研究'), project('g-p-b', '工作')],
+      [project('g-p-a', 'Research'), project('g-p-b', 'Work')],
       () => [conversation('a')],
     );
 
@@ -861,22 +861,22 @@ describe('popup 项目维度', () => {
     const options = [...projectSelect().options];
 
     expect(options).toHaveLength(3);
-    // 首项固定是「全部会话」，其 value 为空串（= 不带 projectId）
+    // First fixed“All Sessions”, Other value Empty string (= No, I don’t projectId)
     expect(options[0].value).toBe('');
-    expect(options.slice(1).map(option => option.textContent)).toEqual(['研究', '工作']);
+    expect(options.slice(1).map(option => option.textContent)).toEqual(['Research', 'Work']);
     expect(projectSelect().value).toBe('');
   });
 
-  it('切到项目后按 projectId 重新拉列表并清空已选', async () => {
+  it('Press after cutting to the item projectId Re-play List and Clear Selected', async () => {
     const send = setProjectAwareHandler(
-      [project('g-p-a', '研究')],
+      [project('g-p-a', 'Research')],
       ({ projectId }) => (projectId ? [conversation('p1'), conversation('p2')] : [conversation('a')]),
     );
 
     await loadPopup();
     await flush();
 
-    // 先在全量列表里勾一个
+    // Let’s get a full list first
     q<HTMLButtonElement>('[data-role=\'select-all\']').click();
     expect(checkboxes().every(box => box.checked)).toBe(true);
 
@@ -888,13 +888,13 @@ describe('popup 项目维度', () => {
 
     expect(listCall.projectId).toBe('g-p-a');
     expect(rows()).toHaveLength(2);
-    // 切换项目必须清空选择，否则会把上个项目的会话一起导出去
+    // Switch items must be emptied or the previous item’s session will be exported together
     expect(checkboxes().some(box => box.checked)).toBe(false);
   });
 
-  it('项目模式下导出按钮文案显示项目会话数', async () => {
+  it('Show the number of items in the project mode export buttons file', async () => {
     setProjectAwareHandler(
-      [project('g-p-a', '研究')],
+      [project('g-p-a', 'Research')],
       ({ projectId }) => (projectId ? [conversation('p1'), conversation('p2')] : [conversation('a')]),
     );
 
@@ -905,9 +905,9 @@ describe('popup 项目维度', () => {
     expect(exportLabel()).toContain('2');
   });
 
-  it('项目模式下导出请求带上项目上下文', async () => {
+  it('Export request to include the project context in project mode', async () => {
     const send = setProjectAwareHandler(
-      [project('g-p-a', '研究')],
+      [project('g-p-a', 'Research')],
       ({ projectId }) => (projectId ? [conversation('p1')] : []),
     );
 
@@ -923,12 +923,12 @@ describe('popup 项目维度', () => {
       call => (call[0] as { type?: string }).type === 'REQUEST_EXPORT_CONVERSATIONS',
     )?.[0] as { project?: { id: string; name: string } };
 
-    expect(exportCall.project).toEqual({ id: 'g-p-a', name: '研究' });
+    expect(exportCall.project).toEqual({ id: 'g-p-a', name: 'Research' });
   });
 
-  it('切回「全部会话」时清空选择并按 offset 重新加载', async () => {
+  it('Cut back“All Sessions”Time emptied selection and press offset Reload', async () => {
     const send = setProjectAwareHandler(
-      [project('g-p-a', '研究')],
+      [project('g-p-a', 'Research')],
       ({ projectId }) => (projectId ? [conversation('p1')] : [conversation('a')]),
     );
 
@@ -948,7 +948,7 @@ describe('popup 项目维度', () => {
     expect(checkboxes().some(box => box.checked)).toBe(false);
   });
 
-  it('加载中切换项目时，旧请求的结果不会覆盖新项目的列表', async () => {
+  it('When loading toggle items, the old request result will not overwrite the list of new items', async () => {
     let releaseFirst: () => void = () => {};
     const firstPageGate = new Promise<void>((resolve) => {
       releaseFirst = resolve;
@@ -957,7 +957,7 @@ describe('popup 项目维度', () => {
 
     fakeBrowser.runtime.sendMessage = (async (message: { type: string; projectId?: string }) => {
       if (message.type === 'REQUEST_PROJECT_LIST') {
-        return { ok: true, projects: [project('g-p-a', '研究')] };
+        return { ok: true, projects: [project('g-p-a', 'Research')] };
       }
 
       listCalls += 1;
@@ -973,20 +973,20 @@ describe('popup 项目维度', () => {
     await loadPopup();
     await flush();
 
-    // 首个请求还挂着就切到项目
+    // First request is still hanging and cut to the project
     await selectProject('g-p-a');
     releaseFirst();
     await flush();
     await flush();
 
-    // 旧响应必须被丢弃，否则会出现「列表是旧项目的、projectId 是新的」
+    // Old responses must be abandoned or they will appear“List is the old item, projectId It’s new”
     expect(rows()).toHaveLength(1);
     expect(rows()[0].textContent).toContain('title-p1');
-    // 旧响应必须被丢弃，否则会出现「列表是旧项目的、projectId 是新的」
+    // Old responses must be abandoned or they will appear“List is the old item, projectId It’s new”
     expect(document.body.textContent).not.toContain('title-old');
   });
 
-  it('项目列表失败时下拉只剩「全部会话」，状态栏给出可读错误', async () => {
+  it('Down to Down When List Failed“All Sessions”, Statusbar gives readable error', async () => {
     setProjectAwareHandler([], () => [conversation('a')], true);
 
     await loadPopup();
@@ -994,16 +994,16 @@ describe('popup 项目维度', () => {
 
     expect(projectSelect().options).toHaveLength(1);
     expect(rows()).toHaveLength(1);
-    // 会话仍可导出，但项目不可用的原因必须让用户看到
+    // Sessions can still be exported, but the reason the item is not available must be visible to the user
     expect(statusText()).toContain('403');
     expect(q<HTMLButtonElement>('[data-role=\'export-selected\']').disabled).toBe(false);
   });
 
-  it('项目模式导出一键导出全部会话（含未滚动加载的页）', async () => {
-    // 第二页：首个列表请求返回 cursor，导出时把剩余页拉完
+  it('Project mode export one key to export all sessions (with unrolled pages loaded))', async () => {
+    // Page 2: First list requests return cursor, Finish the remaining page when exporting
     const send = vi.fn(async (message: { type: string; projectId?: string; cursor?: string }) => {
       if (message.type === 'REQUEST_PROJECT_LIST') {
-        return { ok: true, projects: [project('g-p-a', '研究')] };
+        return { ok: true, projects: [project('g-p-a', 'Research')] };
       }
 
       if (message.projectId && message.cursor === 'c2') {
@@ -1023,7 +1023,7 @@ describe('popup 项目维度', () => {
     await flush();
     await selectProject('g-p-a');
 
-    // 不勾选任何会话，直接点「导出整个项目」
+    // No session. Just be direct“Export the whole project”
     q<HTMLButtonElement>('[data-role=\'export-selected\']').click();
     await flush();
 
@@ -1034,10 +1034,10 @@ describe('popup 项目维度', () => {
     expect(exportCall?.chatIds).toEqual(['p1', 'p2', 'p3']);
   });
 
-  it('项目模式滚动加载更多使用 cursor 而不是 offset', async () => {
+  it('More use of project mode scroll load cursor Not offset', async () => {
     const send = vi.fn(async (message: { type: string; projectId?: string; cursor?: string }) => {
       if (message.type === 'REQUEST_PROJECT_LIST') {
-        return { ok: true, projects: [project('g-p-a', '研究')] };
+        return { ok: true, projects: [project('g-p-a', 'Research')] };
       }
 
       if (message.cursor) {

@@ -1,41 +1,27 @@
 import { t } from '../../i18n';
 import { getChatIdFromUrl } from './page';
 
-/* 页内「导出当前对话」入口。
- *
- * 契约（ADR 2026-12-19-inline-entry-toolbar-mount）：
- * 按钮优先挂在会话页右上角「分享」按钮的左侧（与原生工具栏图标按钮同款），
- * 锚点按稳定性依次降级：
- *   1. 可见的 [data-chat-share-button] 的直接父容器（分享按钮所在按钮组）
- *   2. 可见的 [data-app-shell-main-titlebar] 内 .ms-auto 按钮带末尾（仅会话页）
- *   3. 固定浮层（挂 document.body 右下角，兜底保证入口永不消失）
- * 首页 / 项目页 / 空的新聊天页没有当前会话，不显示按钮。
- *
- * 历史：2026-11 曾整体删除寄宿策略、只保留浮层（ADR 2026-11-24），理由是当时
- * 两代锚点同时归零、寄宿代码全是死路径。2026-12-19 真机复查发现：
- * - 右下角浮层会与 composer 右侧「听写 / 语音」重叠；
- * - 页面重新出现语义化锚点 [data-chat-share-button] 与 [data-app-shell-main-titlebar]；
- * - SPA 导航后会留下多个 0×0 的旧标题栏副本，锚点必须过滤可见性。
- * 结论：锚点永远可能再变，"稳定"靠的是降级链 + 轻量自动重挂，而不是某个选择器。
- *
- * 观察器只做轻量重挂检查（不读几何布局、不做避让），MutationObserver 触发后
- * 用 rAF 合并，reconcile 幂等，宿主重建 / SPA 切页后自动迁移。 */
+/* On conversation pages, insert the export button before Share or at the
+ * end of the visible title bar. Use a floating button only as a fallback.
+ * SPA navigation can leave hidden copies of the toolbar. Reconcile once
+ * per animation frame to handle replacements without duplicating buttons.
+ * See the toolbar mounting decision dated 2026-12-19. */
 
 const CURRENT_EXPORT_BUTTON_ID = 'cgpt-export-current-button';
 const CURRENT_EXPORT_BUTTON_STYLE_ID = 'cgpt-export-current-button-style';
 const MOUNT_ATTRIBUTE = 'data-cgpt-mount';
 
-/* 主锚点：会话页右上角分享按钮。data-chat-share-button 是功能语义属性，
- * 与界面语言无关（不能依赖「分享 / Share」这类 aria-label）。 */
+/* Main anchor: Top right corner sharing button for session pages.data-chat-share-button is a functional syntax attribute,
+ * Not related to interface language (cannot rely on)“Share / Share”This kind aria-label). */
 const SHARE_BUTTON_SELECTOR = '[data-chat-share-button]';
-/* 降级锚点：应用外壳主标题栏里的右侧按钮带（首页 / 项目页也有，只会在会话页用）。 */
+/* Decline anchor: Apply the right button belt in the main header column of the shell (head page) / There are items on the project pages, only on the session pages). */
 const TITLEBAR_TOOLBAR_SELECTOR = '[data-app-shell-main-titlebar] .ms-auto';
 
-/* 浮层与视口边缘保留的边距（兜底模式使用）。 */
+/* Margins to be kept on the edge of the float and the view (using the bottom mode)). */
 const FLOATING_OFFSET = 16;
 
-/* 样式自包含注入：新版页面的按钮样式来自 CSS Modules，旧版工具类
- * （btn-ghost、text-token-*）已失效。颜色优先取宿主 CSS 变量，附带回退值。 */
+/* Styles contain injections: button styles for new pages are from CSS Modules, Old version of the tool class
+ *  (btn-ghost, text-token-*)Invalid. Colour preference for host CSS Variable, with refund. */
 const BUTTON_STYLES = `
 #${CURRENT_EXPORT_BUTTON_ID} {
   display: inline-flex;
@@ -52,7 +38,7 @@ const BUTTON_STYLES = `
   flex: none;
 }
 
-/* 工具栏模式：与 ChatGPT 右上角原生图标按钮同款（36×36 圆形、透明底、hover 灰底） */
+/* Toolbar Mode: with ChatGPT Right Top Native Icon Button Same (36×36 Circle, Transparency Bottom, hover Gray Bottom) */
 #${CURRENT_EXPORT_BUTTON_ID}[${MOUNT_ATTRIBUTE}="toolbar"] {
   width: 36px;
   height: 36px;
@@ -67,12 +53,12 @@ const BUTTON_STYLES = `
 #${CURRENT_EXPORT_BUTTON_ID}[${MOUNT_ATTRIBUTE}="toolbar"]:hover {
   background-color: var(--color-secondary-ghost-hover, rgba(128, 128, 128, 0.15));
 }
-/* 工具栏里只显示图标；可访问名称与 title 提示仍保留完整描述 */
+/* display only icons in toolbars; accessable names and title Clindials keep complete description */
 #${CURRENT_EXPORT_BUTTON_ID}[${MOUNT_ATTRIBUTE}="toolbar"] [data-cgpt-export-label] {
   display: none;
 }
 
-/* 浮层模式：锚点都找不到时的兜底，固定在右下角 */
+/* Float pattern: the bottom of the pocket when the anchor is not found, fixed to the bottom right */
 #${CURRENT_EXPORT_BUTTON_ID}[${MOUNT_ATTRIBUTE}="floating"] {
   position: fixed;
   right: ${FLOATING_OFFSET}px;
@@ -90,8 +76,8 @@ const BUTTON_STYLES = `
   white-space: nowrap;
 }
 #${CURRENT_EXPORT_BUTTON_ID}[${MOUNT_ATTRIBUTE}="floating"]:hover {
-  /* 浮层悬停不能用半透明底色：正文会透出来。改为在自带底色上叠一层淡色渐变，
-     保持 surface 不透明的同时给出悬停反馈。 */
+  /* Float suspension cannot be translucent: the body will see through. Replace with a light gradient over the base colour,
+     Hold on surface Untransparent and simultaneous suspension feedback. */
   background-image: linear-gradient(
     var(--color-primary-ghost-hover, rgba(128, 128, 128, 0.15)),
     var(--color-primary-ghost-hover, rgba(128, 128, 128, 0.15))
@@ -113,17 +99,17 @@ type MountTarget
     | { mode: 'floating' }
     | { mode: 'none' };
 
-let currentOnExport: (() => void) | null = null;
+let currentOnExport: ((images?: boolean) => void) | null = null;
 let observer: MutationObserver | null = null;
 let reconcileScheduled = false;
 
 /**
- * 挂载页内导出按钮。幂等：多次调用只保留一个按钮、一个观察器。
+ * Mount the export buttons in the page. Zipple etc.: Keep only one button, one monitor for repeated calls.
  *
- * 返回清理函数（断开观察器并停止后续 reconcile），供测试与卸载使用。
+ * Return cleanup function (disconnector and stop follow-up) reconcile), For testing and unloading.
  */
 export function mountCurrentExportButton(
-  onExport: () => void,
+  onExport: (images?: boolean) => void,
 ): () => void {
   currentOnExport = onExport;
   reconcile();
@@ -138,8 +124,8 @@ export function mountCurrentExportButton(
 }
 
 /**
- * 收敛到当前锚点：把按钮放到该在的位置，或按模式移除 / 降级。
- * 幂等——位置已经正确时不碰 DOM，避免触发下一轮 MutationObserver。
+ * Consist to current anchor: put the button where it is or remove it by mode / Downgrade.
+ * Wait——Don’t touch it when it’s right DOM, Avoid trigger for the next round MutationObserver.
  */
 function reconcile(): void {
   if (!currentOnExport) {
@@ -178,8 +164,8 @@ function reconcile(): void {
   }
 }
 
-/* 锚点优先级：分享按钮 → 标题栏按钮带（仅会话页）→ 浮层；非会话页不显示。
- * SPA 导航会保留 0×0 的旧页面副本，必须只要可见的元素。 */
+/* anchor priority: sharing button → Titlebar button belt (session page only))→ floats;not showing non-session pages.
+ * SPA Navigation will keep 0×0 . Copies of old pages must be only visible elements. */
 function resolveMountTarget(): MountTarget {
   const shareButton = findVisible(document.querySelectorAll(SHARE_BUTTON_SELECTOR));
 
@@ -210,8 +196,8 @@ function findVisible(elements: NodeListOf<Element>): Element | null {
   return null;
 }
 
-/* 只按几何尺寸判断可见：隐藏副本是 0×0 的空壳（不是 display:none），
- * getClientRects().length 仍可能是 1，所以必须看宽高。 */
+/* Only geometrically: hidden copy is 0×0 empty shell (no) display:none),
+ * getClientRects().length Still, it could be 1, So you have to look at the width. */
 function isVisible(element: Element): boolean {
   const rect = element.getBoundingClientRect();
 
@@ -257,7 +243,7 @@ function createButton(): HTMLButtonElement {
   const label = t('panel.exportCurrentMd');
 
   button.setAttribute('aria-label', label);
-  button.title = label;
+  button.title = label + ' (Shift-click for text only)';
   button.innerHTML = `
     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" aria-hidden="true" viewBox="0 0 20 20" fill="none">
       <path d="M10 3v8m0 0 3-3m-3 3-3-3M4.75 13.75v1.5A1.75 1.75 0 0 0 6.5 17h7A1.75 1.75 0 0 0 15.25 15.25v-1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
@@ -265,12 +251,12 @@ function createButton(): HTMLButtonElement {
     <span data-cgpt-export-label>${t('common.export')}</span>
   `;
   button.addEventListener('click', (event) => {
-    // 只接受用户真实点击，忽略脚本派发的合成事件
+    // Only accept real user clicks, ignore the send-out synthetic event
     if (!event.isTrusted) {
       return;
     }
 
-    currentOnExport?.();
+    currentOnExport?.(!event.shiftKey);
   });
 
   return button;

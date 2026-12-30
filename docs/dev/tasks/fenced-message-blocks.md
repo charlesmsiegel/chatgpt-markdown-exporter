@@ -1,5 +1,5 @@
 ---
-title: 围栏消息块渲染与选项接入
+title: Fence Message Rendering & Option Access
 id: task-004
 parent: 10
 issue: null
@@ -8,51 +8,51 @@ assignee: backend
 status: ready
 ---
 
-# task-004: 围栏消息块渲染与选项接入
+# task-004: Fence Message Rendering & Option Access
 
-## 目标
+## Goal
 
-实现 `fenceMessages` 导出选项：开启后每条消息渲染为围栏代码块；关闭时输出与改动前逐字节一致。依据 `docs/dev/specs/fenced-message-blocks.md`。
+implementation `fenceMessages` Export options: Render each message as a block of a fence after it is opened; output is bytes consistent with the changes before the close `docs/dev/specs/fenced-message-blocks.md`.
 
-## 范围
+## Scope
 
-| 文件 | 操作 |
+| File | Operation |
 |---|---|
-| `src/markdown/conversation-to-markdown.ts` | 修改（`MarkdownOptions`、`renderSectionBlock` / `renderFencedBlock`） |
-| `src/markdown/conversation-render.test.ts` | 追加用例 |
-| `src/markdown/conversation-to-markdown.test.ts` | 追加用例 |
-| `src/shared/messages.ts` | `RequestExportConversationsMessage` 增加 `fenceMessages` |
-| `src/entrypoints/background.ts` | 透传 |
-| `src/entrypoints/chatgpt.content/index.ts` | 透传，页内导出写死 `fenceMessages: false` |
-| `src/entrypoints/popup/index.html` | 新增 checkbox |
-| `src/entrypoints/popup/index.ts` | 读取并传递 |
-| `src/locales/en.json`、`src/locales/zh_CN.json` | 新增 `options.fenceMessages` |
+| `src/markdown/conversation-to-markdown.ts` | Modify (`MarkdownOptions`, `renderSectionBlock` / `renderFencedBlock`) |
+| `src/markdown/conversation-render.test.ts` | Additional Examples |
+| `src/markdown/conversation-to-markdown.test.ts` | Additional Examples |
+| `src/shared/messages.ts` | `RequestExportConversationsMessage` Increase `fenceMessages` |
+| `src/entrypoints/background.ts` | Passage |
+| `src/entrypoints/chatgpt.content/index.ts` | Passage, export to death `fenceMessages: false` |
+| `src/entrypoints/popup/index.html` | Add checkbox |
+| `src/entrypoints/popup/index.ts` | Read and pass |
+| `src/locales/en.json`, `src/locales/zh_CN.json` | Add `options.fenceMessages` |
 
-## 实现要点
+## Elements for achievement
 
-1. `MarkdownOptions` 增加必填 `fenceMessages: boolean`——编译器会指出所有构造处，逐处补齐
-2. 新增纯函数 `fenceMessageBlock(author, timestamp, body): string`：
-   - `n = max(3, 正文最长连续反引号数 + 1)`
-   - 首行 `author` 或 `author · HH:MM`，与正文之间一个空行
-3. `renderContent` 按 `options.fenceMessages` 分流到 `renderFencedBlock` / `renderSectionBlock`；后者即原 `renderMessageBlock`，拼接逻辑**原样不动**
-4. `messageCount` 口径不变
-5. i18n：`options.fenceMessages` = `Render each message as a fenced code block` / `每条消息渲染为围栏代码块`
+1. `MarkdownOptions` Add Required Fill `fenceMessages: boolean`——The compiler will identify all the buildings and complete them from one place to the next
+2. Add Pure Functions `fenceMessageBlock(author, timestamp, body): string`:
+   - `n = max(3, Maximum number of consecutive inverted numbers in text + 1)`
+   - First row `author` or `author · HH:MM`, An empty line between the text and the text
+3. `renderContent` by `options.fenceMessages` Diversion to `renderFencedBlock` / `renderSectionBlock`; The latter is the original `renderMessageBlock`, Collapse Logic**Don’t move**
+4. `messageCount` No change in calibre
+5. i18n: `options.fenceMessages` = `Render each message as a fenced code block` / ` Every message is republished as a fence code block `
 
-## 测试（依据 spec §5）
+## Test (based on spec §5)
 
-| 用例 | 断言 |
+| Example | The assertion |
 |---|---|
-| 关闭 | 输出含 `---`、`## 角色` |
-| 开启，纯文本 | 3 反引号 + `text`，首行角色名 |
-| 开启，正文含 ` ```ts ` | 外层 4 反引号，内层原样 |
-| 开启，正文含 4 连反引号 | 外层 5 反引号 |
-| 开启 + 时间戳 | 首行 `角色 · HH:MM` |
-| 开启，插件消息 | 首行 `插件 (name)`，空格无影响 |
-| 开启 + frontmatter | `message_count` 不变 |
-| popup | 勾选后请求体带 `fenceMessages: true` |
+| Close | Output contains `---`, `## role ` |
+| Open, plain text | 3 Inverted + `text`, First row character name |
+| Open, textual enfranchises ` ```ts ` | Outer 4 Inverted, inline |
+| Open, textual enfranchises 4 Cyclical Inverted | Outer 5 Inverted |
+| Open + Timetamp | First row ` role · HH:MM` |
+| Start, Plugin Message | First row ` Plugin (name)`, Spaces without impact |
+| Open + frontmatter | `message_count` unchanged |
+| popup | Request a belt after ticking `fenceMessages: true` |
 
-## 验收
+## Acceptance and inspection
 
-- 关闭时对同一会话导出结果与改动前逐字节相同
-- 开启后的产物粘进 GitHub / Obsidian / VS Code 预览，均渲染为代码块、无语法破坏
-- `pnpm typecheck && pnpm lint && pnpm test` 全绿，覆盖率 ≥ 90%
+- Export the same session to the same session on close as before changing bytes
+- The product glued to the opening GitHub / Obsidian / VS Code Preview, all replayed as code blocks, ungrammatical damage
+- `pnpm typecheck && pnpm lint && pnpm test` Full green, coverage ≥ 90%

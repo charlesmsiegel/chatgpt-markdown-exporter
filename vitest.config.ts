@@ -4,13 +4,13 @@ import { resolve } from 'node:path';
 export default defineConfig({
   resolve: {
     alias: {
-      // `#i18n` 是 @wxt-dev/i18n 模块在构建时注入的别名（指向 .wxt/i18n/index.ts），
-      // 但 vitest 不走 WXT 的构建管线，需要手动映射到同一个文件。
+      // `#i18n` is @wxt-dev/i18n aliases injected by module during construction (direction) .wxt/i18n/index.ts),
+      // But vitest I’m not leaving WXT Build pipe lines need to be manually mapped to the same file.
       '#i18n': resolve(__dirname, '.wxt/i18n/index.ts'),
     },
   },
   test: {
-    // 被测代码大量依赖 location / document / DOMParser（content script、popup）
+    // We’re heavily dependent on the code location / document / DOMParser (content script, popup)
     environment: 'jsdom',
     setupFiles: ['./test/setup.ts'],
     coverage: {
@@ -19,7 +19,7 @@ export default defineConfig({
       include: ['src/**/*.ts'],
       exclude: [
         'src/**/*.test.ts',
-        // 纯类型声明，无运行时代码
+        // Pure type declaration, no running time code
         'src/shared/chatgpt-types.ts',
       ],
       thresholds: {

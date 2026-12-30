@@ -2,19 +2,19 @@ import { defineConfig } from 'wxt';
 
 export default defineConfig({
   srcDir: 'src',
-  // 统一的 i18n 机制：locales/ 是唯一文案来源，
-  // 既生成 manifest 用的 _locales/*/messages.json，也供代码里的 i18n.t() 使用。
+  // Unified i18n Mechanisms: locales/ It’s the only source of the case,
+  // Generate both manifest It’s for you _locales/*/messages.json, It’s also for the code i18n.t() use.
   modules: ['@wxt-dev/i18n/module'],
-  // 产物目录改回约定俗成的 dist/（WXT 默认 .output/）。
-  // 实际目录仍是 dist/<browser>-mv<version>/，由 outDirTemplate 拼出。
+  // The catalogue is re-established dist/ (WXT default .output/).
+  // The actual catalogue is still dist/<browser>-mv<version>/, by outDirTemplate Spell.
   outDir: 'dist',
-  // Chrome 与 Firefox 统一产出 Manifest V3。
-  // WXT 默认给 firefox 出 MV2，这里显式覆盖；产物随之变为 dist/firefox-mv3/。
-  // 需要临时回退 MV2 时可用 CLI 覆盖：wxt build -b firefox --mv2
+  // Chrome and Firefox Harmonization of outputs Manifest V3.
+  // WXT Default to firefox Out MV2, Here’s the visible cover; the product becomes dist/firefox-mv3/.
+  // We need to get back MV2 Time Available CLI Overwrite: wxt build -b firefox --mv2
   manifestVersion: 3,
   hooks: {
-    // WXT 会把 entrypoints/ 下的 *.test.ts 当作入口点，
-    // 与同名源文件冲突导致 build 报 “Multiple entrypoints with the same name”。
+    // WXT Yes entrypoints/ Down *.test.ts As entry point,
+    // Conflict with the same name file build Report “Multiple entrypoints with the same name”.
     'entrypoints:found': (_wxt, entrypoints) => {
       for (let index = entrypoints.length - 1; index >= 0; index -= 1) {
         if (/\.test\.[jt]sx?$/.test(entrypoints[index].inputPath)) {
@@ -24,14 +24,14 @@ export default defineConfig({
     },
   },
   manifest: {
-    // 本地化名称/描述/工具栏标题。Chrome 的硬性规则：
-    // 产物含 _locales/ 时 manifest 必须有 default_locale，否则报 Extension is invalid；
-    // 反之无 _locales/ 时必须省略。_locales 位于 public/ 下才会被 WXT 复制进产物。
+    // Localized name/Description/Toolbar Title.Chrome The hard rules of the:
+    // Product _locales/ Time manifest Yes, I must default_locale, Otherwise, report Extension is invalid;
+    // No, no, no _locales/ It’s important to omit it._locales is located in public/ It’s only gonna happen WXT Copy Income.
     name: '__MSG_extName__',
     description: '__MSG_extDescription__',
     default_locale: 'en',
-    // 最小权限：activeTab 从未被使用（下载走 downloads、注入走 scripting，
-    // 两者所需的站点访问已由 host_permissions 覆盖），MV3 迁移时一并删除。
+    // Minimum permissions: activeTab Never used (downloading away) downloads, Injection away scripting,
+    // The site access required for both has been provided by host_permissions Overwrite), MV3 Remove when moving.
     permissions: ['downloads', 'scripting'],
     host_permissions: [
       'https://chatgpt.com/*',
@@ -47,12 +47,12 @@ export default defineConfig({
     },
     browser_specific_settings: {
       gecko: {
-        id: 'chatgpt-markdown-exporter@devcxl.cn',
-        // Firefox 从 109 开始支持 manifest_version 3；不设下限时
-        // 老版本会在升级后因无法解析 MV3 而直接禁用扩展。
+        id: 'archive-export@charlesmsiegel.github.io',
+        // Firefox from 109 Start supporting manifest_version 3; No lower limit
+        // The old version will be upgraded and unable to solve MV3 Disable extension directly.
         strict_min_version: '109.0',
-        // 如实声明「不收集数据」。AMO 自 2025-11-03 起对新上架扩展强制要求；
-        // addons-linter 对「低版本 + 该字段」组合不报错（旧版本忽略未知键）。
+        // True statement“No data collection”.AMO From 2025-11-03 Starts the extension for new ups;
+        // addons-linter for“Low version + Field”Group not misreported (old version ignores unknown keys)).
         data_collection_permissions: {
           required: ['none'],
         },

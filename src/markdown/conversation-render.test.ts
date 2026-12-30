@@ -9,8 +9,8 @@ import type {
 import type { MarkdownOptions } from './conversation-to-markdown.ts';
 import { conversationToMarkdown } from './conversation-to-markdown.ts';
 
-/* 本文件覆盖 conversation-to-markdown 的渲染分支（内容类型 → Markdown 片段）。
- * frontmatter 统计字段由 conversation-to-markdown.test.ts 覆盖，二者互补。 */
+/* This document overwrites conversation-to-markdown Render branch (type of content) → Markdown Snippet).
+ * frontmatter Statistical fields by conversation-to-markdown.test.ts Cover, and the two complement each other. */
 
 const options = {
   includeFrontmatter: false,
@@ -53,7 +53,7 @@ function createConversation(messages: ConversationNodeMessage[]): ConversationRe
   };
 }
 
-/** 去掉标题行，只保留消息正文 */
+/** Remove the title line and keep only the text */
 function bodyWith(conversation: ConversationResult, renderOptions: MarkdownOptions): string {
   const output = conversationToMarkdown(conversation, renderOptions, metadata);
   return output.slice(output.indexOf('\n\n') + 2);
@@ -68,30 +68,30 @@ function renderOne(message: ConversationNodeMessage): string {
 }
 
 /* ------------------------------------------------------------------ */
-/*  内容类型渲染                                                       */
+/*  Content Type Rendering                                                       */
 /* ------------------------------------------------------------------ */
 
-describe('内容类型 → Markdown', () => {
-  it('text 类型的多个 part 以换行连接', () => {
+describe('Content Type → Markdown', () => {
+  it('text Multiple types part Connect with a line break', () => {
     const body = renderOne(createMessage('assistant', { content_type: 'text', parts: ['a', 'b'] }));
 
     expect(body).toContain('a\nb');
   });
 
-  it('text 类型 parts 缺失时输出空正文（该消息被跳过）', () => {
+  it('text Type parts Output empty text when missing (the message is skipped))', () => {
     const body = renderOne(createMessage('assistant', { content_type: 'text', parts: undefined as unknown as string[] }));
 
     expect(body.trim()).toBe('');
   });
 
-  it('code 类型渲染为带语言无关的围栏代码块', () => {
+  it('code Type renders as language-related fence code blocks', () => {
     const body = renderOne(createMessage('assistant', { content_type: 'code', text: 'const a = 1;' }));
 
     expect(body).toContain(t('markdown.codeLabel'));
     expect(body).toContain('```\nconst a = 1;\n```');
   });
 
-  it('execution_output 无图时渲染 Result 代码块', () => {
+  it('execution_output Rendering without a chart Result Code Block', () => {
     const body = renderOne(createMessage('assistant', { content_type: 'execution_output', text: '42' }, {
       metadata: { aggregate_result: { messages: [] } },
     }));
@@ -100,7 +100,7 @@ describe('内容类型 → Markdown', () => {
     expect(body).toContain('```\n42\n```');
   });
 
-  it('execution_output 带图时只渲染图片引用', () => {
+  it('execution_output Only image references are rendered when drawing maps', () => {
     const body = renderOne(createMessage('tool', { content_type: 'execution_output', text: '' }, {
       metadata: {
         aggregate_result: {
@@ -113,48 +113,48 @@ describe('内容类型 → Markdown', () => {
     expect(body).not.toContain(t('markdown.resultLabel'));
   });
 
-  it('tether_quote 渲染为引用块', () => {
+  it('tether_quote Render as Reference Block', () => {
     const body = renderOne(createMessage('assistant', {
       content_type: 'tether_quote',
-      title: '引用标题',
-      text: '引用正文',
+      title: 'Reference Title',
+      text: 'Quote Body',
     }));
 
-    expect(body).toContain('> 引用标题');
+    expect(body).toContain('> Reference Title');
   });
 
-  it('tether_quote 仅有 text 时用 text', () => {
+  it('tether_quote Only text Time text', () => {
     const body = renderOne(createMessage('assistant', {
       content_type: 'tether_quote',
-      text: '只有正文',
+      text: 'Only text',
     }));
 
-    expect(body).toContain('> 只有正文');
+    expect(body).toContain('> Only text');
   });
 
-  it('tether_browsing_display 渲染来源链接列表', () => {
+  it('tether_browsing_display Rendering Source Link List', () => {
     const body = renderOne(createMessage('assistant', { content_type: 'tether_browsing_display' }, {
       metadata: {
         _cite_metadata: {
           metadata_list: [
-            { title: '来源一', url: 'https://a.example' },
-            { title: '来源二', url: 'https://b.example' },
+            { title: 'Source I', url: 'https://a.example' },
+            { title: 'Source II', url: 'https://b.example' },
           ],
         },
       },
     }));
 
-    expect(body).toContain('> [来源一](https://a.example)');
-    expect(body).toContain('> [来源二](https://b.example)');
+    expect(body).toContain('> [Source I](https://a.example)');
+    expect(body).toContain('> [Source II](https://b.example)');
   });
 
-  it('tether_browsing_display 无元数据时不输出内容', () => {
+  it('tether_browsing_display Do not output content without metadata', () => {
     const body = renderOne(createMessage('assistant', { content_type: 'tether_browsing_display' }));
 
     expect(body.trim()).toBe('');
   });
 
-  it('tether_browsing_display 元数据为空数组时不输出内容', () => {
+  it('tether_browsing_display Do not output content when metadata are empty arrays', () => {
     const body = renderOne(createMessage('assistant', { content_type: 'tether_browsing_display' }, {
       metadata: { _cite_metadata: { metadata_list: [] } },
     }));
@@ -162,7 +162,7 @@ describe('内容类型 → Markdown', () => {
     expect(body.trim()).toBe('');
   });
 
-  it('未知 content_type 输出占位提示而不是丢弃消息', () => {
+  it('Unknown content_type Output placeholder hint instead of discarding messages', () => {
     const body = renderOne(createMessage('assistant', { content_type: 'totally_new_type' }));
 
     expect(body).toContain('totally_new_type');
@@ -173,17 +173,17 @@ describe('内容类型 → Markdown', () => {
 /*  multimodal_text                                                   */
 /* ------------------------------------------------------------------ */
 
-describe('multimodal_text 渲染', () => {
-  it('字符串分段按正文输出', () => {
+describe('multimodal_text render', () => {
+  it('String-sent output by text', () => {
     const body = renderOne(createMessage('user', {
       content_type: 'multimodal_text',
-      parts: ['普通文本'],
+      parts: ['Normal Text'],
     }));
 
-    expect(body).toContain('普通文本');
+    expect(body).toContain('Normal Text');
   });
 
-  it('image_asset_pointer 渲染为图片引用', () => {
+  it('image_asset_pointer Render as Picture Reference', () => {
     const body = renderOne(createMessage('user', {
       content_type: 'multimodal_text',
       parts: [{ content_type: 'image_asset_pointer', asset_pointer: 'assets/x.png' }],
@@ -192,16 +192,16 @@ describe('multimodal_text 渲染', () => {
     expect(body).toContain('![image](assets/x.png)');
   });
 
-  it('audio_transcription 渲染为音频标记加文本', () => {
+  it('audio_transcription Render as Audio Tags with Text', () => {
     const body = renderOne(createMessage('user', {
       content_type: 'multimodal_text',
-      parts: [{ content_type: 'audio_transcription', text: '转写内容' }],
+      parts: [{ content_type: 'audio_transcription', text: 'Transcript' }],
     }));
 
-    expect(body).toContain(`[${t('markdown.audioLabel')}] 转写内容`);
+    expect(body).toContain(`[${t('markdown.audioLabel')}] Transcript`);
   });
 
-  it('带 asset_pointer 的附件优先用 name / filename / file_name', () => {
+  it('- Yeah asset_pointer , and then select the attachment to the list name / filename / file_name', () => {
     const body = renderOne(createMessage('user', {
       content_type: 'multimodal_text',
       parts: [
@@ -216,7 +216,7 @@ describe('multimodal_text 渲染', () => {
     expect(body).toContain('[third.pdf](assets/3.pdf)');
   });
 
-  it('带 asset_pointer 但无名称时回退 attachment', () => {
+  it('- Yeah asset_pointer But back when you’re not named attachment', () => {
     const body = renderOne(createMessage('user', {
       content_type: 'multimodal_text',
       parts: [{ content_type: 'file', asset_pointer: 'assets/x.bin' }],
@@ -225,7 +225,7 @@ describe('multimodal_text 渲染', () => {
     expect(body).toContain('[attachment](assets/x.bin)');
   });
 
-  it('既无 asset_pointer 也无已知类型时输出不支持提示', () => {
+  it('None asset_pointer Output does not support hint when no known type is available', () => {
     const body = renderOne(createMessage('user', {
       content_type: 'multimodal_text',
       parts: [{ content_type: 'mystery_part' }],
@@ -236,24 +236,24 @@ describe('multimodal_text 渲染', () => {
 });
 
 /* ------------------------------------------------------------------ */
-/*  引用 / 脚注 / 公式                                                 */
+/*  References / Footnote / Formula                                                 */
 /* ------------------------------------------------------------------ */
 
-describe('content_references 替换', () => {
+describe('content_references Replace', () => {
   const base = 'see ￼ for details';
 
-  it('grouped_webpages 替换为带附加来源的链接', () => {
+  it('grouped_webpages Replace with a link with an additional source', () => {
     const body = renderOne(createMessage('assistant', { content_type: 'text', parts: [base] }, {
       metadata: {
         content_references: [{
           type: 'grouped_webpages',
           matched_text: '￼',
           items: [{
-            title: '主来源',
+            title: 'Main source',
             url: 'https://main.example',
             attribution: 'main.example',
             supporting_websites: [{
-              title: '附加来源',
+              title: 'Additional source',
               url: 'https://extra.example',
               attribution: 'extra.example',
             }],
@@ -266,46 +266,46 @@ describe('content_references 替换', () => {
     expect(body).toContain('[extra.example](https://extra.example)');
   });
 
-  it('grouped_webpages 无 items 时替换为 alt 文本', () => {
+  it('grouped_webpages no items replace with alt Text', () => {
     const body = renderOne(createMessage('assistant', { content_type: 'text', parts: [base] }, {
       metadata: {
         content_references: [{
           type: 'grouped_webpages',
           matched_text: '￼',
-          alt: '替代文本',
+          alt: 'Alternative text',
         }],
       },
     }));
 
-    expect(body).toContain('替代文本');
+    expect(body).toContain('Alternative text');
   });
 
-  it('其他类型替换为 alt 文本', () => {
+  it('Replace Other Types with alt Text', () => {
     const body = renderOne(createMessage('assistant', { content_type: 'text', parts: [base] }, {
       metadata: {
         content_references: [{
           type: 'sources_footnote_marker',
           matched_text: '￼',
-          alt: '角标',
+          alt: 'Angular Cursor',
         }],
       },
     }));
 
-    expect(body).toContain('角标');
+    expect(body).toContain('Angular Cursor');
   });
 
-  it('matched_text 缺失的引用被忽略', () => {
-    const body = renderOne(createMessage('assistant', { content_type: 'text', parts: ['原文'] }, {
+  it('matched_text Missing references ignored', () => {
+    const body = renderOne(createMessage('assistant', { content_type: 'text', parts: ['Original'] }, {
       metadata: {
-        content_references: [{ type: 'grouped_webpages', alt: '不应出现' }],
+        content_references: [{ type: 'grouped_webpages', alt: 'It’s not supposed to happen' }],
       },
     }));
 
-    expect(body).toContain('原文');
-    expect(body).not.toContain('不应出现');
+    expect(body).toContain('Original');
+    expect(body).not.toContain('It’s not supposed to happen');
   });
 
-  it('长 matched_text 优先替换，避免短串抢先匹配', () => {
+  it('Long matched_text Replace first-in-time with priority. Avoid short-string matchmaking', () => {
     const body = renderOne(createMessage('assistant', { content_type: 'text', parts: ['ab'] }, {
       metadata: {
         content_references: [
@@ -318,42 +318,42 @@ describe('content_references 替换', () => {
     expect(body).toContain('AB');
   });
 
-  it('sources_footnote 类型跳过替换（由脚注处理）', () => {
-    const body = renderOne(createMessage('assistant', { content_type: 'text', parts: ['正文 ￼'] }, {
+  it('sources_footnote Type Skip Replace (dealing with footnotes))', () => {
+    const body = renderOne(createMessage('assistant', { content_type: 'text', parts: ['Text ￼'] }, {
       metadata: {
         content_references: [{
           type: 'sources_footnote',
           matched_text: '￼',
-          alt: '不应出现',
+          alt: 'It’s not supposed to happen',
         }],
       },
     }));
 
-    expect(body).toContain('正文 ￼');
+    expect(body).toContain('Text ￼');
   });
 
-  it('全角空格与特殊连字符在匹配前做归一化', () => {
+  it('All-angle spaces and special hyphens are unified before matching', () => {
     const body = renderOne(createMessage('assistant', { content_type: 'text', parts: ['a b'] }, {
       metadata: {
-        content_references: [{ type: 'other', matched_text: 'a\u00a0b', alt: '命中' }],
+        content_references: [{ type: 'other', matched_text: 'a\u00a0b', alt: 'Hit' }],
       },
     }));
 
-    expect(body).toContain('命中');
+    expect(body).toContain('Hit');
   });
 });
 
-describe('citations 脚注', () => {
-  it('命中引用时替换角标并追加脚注定义', () => {
+describe('citations Footnote', () => {
+  it('Replace an angle sign and add footnote definition to the call reference', () => {
     const body = renderOne(createMessage('assistant', {
       content_type: 'text',
-      parts: ['结论〖1†(source)〗'],
+      parts: ['Conclusions〖1†(source)〗'],
     }, {
       metadata: {
         citations: [{
           metadata: {
             extra: { cited_message_idx: 1, evidence_text: 'evidence' },
-            title: '标题',
+            title: 'Title',
             url: 'https://source.example',
           },
         }],
@@ -361,31 +361,31 @@ describe('citations 脚注', () => {
     }));
 
     expect(body).toContain('[^1]');
-    expect(body).toContain('[^1]: [标题](https://source.example)');
+    expect(body).toContain('[^1]: [Title](https://source.example)');
   });
 
-  it('命中引用但没有 URL 时只输出标题', () => {
+  it('It was quoted but not URL Only output title', () => {
     const body = renderOne(createMessage('assistant', {
       content_type: 'text',
-      parts: ['结论〖1†(source)〗'],
+      parts: ['Conclusions〖1†(source)〗'],
     }, {
       metadata: {
         citations: [{
           metadata: {
             extra: { cited_message_idx: 1, evidence_text: 'evidence' },
-            title: '无链接标题',
+            title: 'Unlinked Title',
           },
         }],
       },
     }));
 
-    expect(body).toContain('[^1]: 无链接标题');
+    expect(body).toContain('[^1]: Unlinked Title');
   });
 
-  it('引用没有 title 时使用 No title 占位', () => {
+  it('No quotes title Use of time No title Placed', () => {
     const body = renderOne(createMessage('assistant', {
       content_type: 'text',
-      parts: ['结论〖1†(source)〗'],
+      parts: ['Conclusions〖1†(source)〗'],
     }, {
       metadata: {
         citations: [{ metadata: { extra: { cited_message_idx: 1, evidence_text: 'e' } } }],
@@ -395,10 +395,10 @@ describe('citations 脚注', () => {
     expect(body).toContain('No title');
   });
 
-  it('找不到对应 citation 时保留原始角标', () => {
+  it('No match found citation Keep original agular sign', () => {
     const body = renderOne(createMessage('assistant', {
       content_type: 'text',
-      parts: ['结论〖9†(missing)〗'],
+      parts: ['Conclusions〖9†(missing)〗'],
     }, {
       metadata: {
         citations: [{
@@ -410,10 +410,10 @@ describe('citations 脚注', () => {
     expect(body).toContain('〖9†(missing)〗');
   });
 
-  it('重复引用同一编号时脚注只输出一次', () => {
+  it('Footnotes are only exported once when reciting the same number', () => {
     const body = renderOne(createMessage('assistant', {
       content_type: 'text',
-      parts: ['一〖1†(a)〗 二〖1†(b)〗'],
+      parts: ['One〖1†(a)〗 Two〖1†(b)〗'],
     }, {
       metadata: {
         citations: [{
@@ -430,18 +430,18 @@ describe('citations 脚注', () => {
     expect(definitions).toHaveLength(1);
   });
 
-  it('citations 为空数组时不改动正文', () => {
+  it('citations Do not change text when empty arrays', () => {
     const body = renderOne(createMessage('assistant', {
       content_type: 'text',
-      parts: ['结论〖1†(source)〗'],
+      parts: ['Conclusions〖1†(source)〗'],
     }, { metadata: { citations: [] } }));
 
     expect(body).toContain('〖1†(source)〗');
   });
 });
 
-describe('数学公式归一化', () => {
-  it('行间公式 \\[...\\] 转为 $$ 包裹', () => {
+describe('Mathematical formulas should be unified', () => {
+  it('Interline Formula \\[...\\] Convert to $$ Package', () => {
     const body = renderOne(createMessage('assistant', {
       content_type: 'text',
       parts: ['\\[x^2\\]'],
@@ -450,7 +450,7 @@ describe('数学公式归一化', () => {
     expect(body).toContain('$$ x^2 $$');
   });
 
-  it('行内公式 \\(..\\) 转为 $ 包裹', () => {
+  it('Inline Formula \\(..\\) Convert to $ Package', () => {
     const body = renderOne(createMessage('assistant', {
       content_type: 'text',
       parts: ['\\(y\\)'],
@@ -459,7 +459,7 @@ describe('数学公式归一化', () => {
     expect(body).toContain('$y$');
   });
 
-  it('代码块内的公式字面量保持原样', () => {
+  it('Keep the formula volume in the code block as it is', () => {
     const body = renderOne(createMessage('assistant', {
       content_type: 'text',
       parts: ['```\n\\(not math\\)\n```'],
@@ -468,7 +468,7 @@ describe('数学公式归一化', () => {
     expect(body).toContain('\\(not math\\)');
   });
 
-  it('行内代码内的公式字面量保持原样', () => {
+  it('The formula volume within the line code remains as it is', () => {
     const body = renderOne(createMessage('assistant', {
       content_type: 'text',
       parts: ['`\\(also not math\\)`'],
@@ -477,7 +477,7 @@ describe('数学公式归一化', () => {
     expect(body).toContain('`\\(also not math\\)`');
   });
 
-  it('user 消息不做数学与引用转换', () => {
+  it('user Messages are not mathematically and quoted for conversion', () => {
     const body = renderOne(createMessage('user', {
       content_type: 'text',
       parts: ['\\(keep\\)'],
@@ -488,46 +488,46 @@ describe('数学公式归一化', () => {
 });
 
 /* ------------------------------------------------------------------ */
-/*  消息级过滤与排版                                                   */
+/*  Message filter and layout                                                   */
 /* ------------------------------------------------------------------ */
 
-describe('消息过滤与排版', () => {
-  it('过滤 visually_hidden / thoughts / reasoning_recap', () => {
+describe('Message Filter & & & & Layout', () => {
+  it('Filter visually_hidden / thoughts / reasoning_recap', () => {
     const body = bodyOf(createConversation([
-      createMessage('assistant', { content_type: 'text', parts: ['可见'] }),
-      createMessage('assistant', { content_type: 'text', parts: ['隐藏'] }, {
+      createMessage('assistant', { content_type: 'text', parts: ['Visible'] }),
+      createMessage('assistant', { content_type: 'text', parts: ['Hide'] }, {
         metadata: { is_visually_hidden_from_conversation: true },
       }),
       createMessage('assistant', { content_type: 'thoughts', thoughts: [] }),
       createMessage('assistant', { content_type: 'reasoning_recap', content: 'recap' }),
     ]));
 
-    expect(body).toContain('可见');
-    expect(body).not.toContain('隐藏');
+    expect(body).toContain('Visible');
+    expect(body).not.toContain('Hide');
     expect(body).not.toContain('recap');
   });
 
-  it('过滤 recipient 非 all 的消息（如浏览器工具中间态）', () => {
+  it('Filter recipient Not all Messages (e.g. browser tool intermediate))', () => {
     const body = bodyOf(createConversation([
-      createMessage('assistant', { content_type: 'text', parts: ['最终回答'] }, { recipient: 'all' }),
-      createMessage('assistant', { content_type: 'text', parts: ['中间态'] }, { recipient: 'browser' }),
+      createMessage('assistant', { content_type: 'text', parts: ['Final answer'] }, { recipient: 'all' }),
+      createMessage('assistant', { content_type: 'text', parts: ['Intermediate'] }, { recipient: 'browser' }),
     ]));
 
-    expect(body).toContain('最终回答');
-    expect(body).not.toContain('中间态');
+    expect(body).toContain('Final answer');
+    expect(body).not.toContain('Intermediate');
   });
 
-  it('tool 消息仅在带图或多模态时渲染', () => {
+  it('tool Messages are only rendered with maps or polymorphs', () => {
     const body = bodyOf(createConversation([
-      createMessage('tool', { content_type: 'text', parts: ['工具文本'] }, { recipient: 'all' }),
-      createMessage('tool', { content_type: 'execution_output', text: '纯文本输出' }, { recipient: 'all' }),
+      createMessage('tool', { content_type: 'text', parts: ['Tool text'] }, { recipient: 'all' }),
+      createMessage('tool', { content_type: 'execution_output', text: 'Text Output' }, { recipient: 'all' }),
     ]));
 
-    expect(body).not.toContain('工具文本');
-    expect(body).not.toContain('纯文本输出');
+    expect(body).not.toContain('Tool text');
+    expect(body).not.toContain('Text Output');
   });
 
-  it('tool 消息带图片时渲染', () => {
+  it('tool Message Rendering While Pictures', () => {
     const body = bodyOf(createConversation([
       createMessage('tool', { content_type: 'execution_output', text: '' }, {
         recipient: 'all',
@@ -540,7 +540,7 @@ describe('消息过滤与排版', () => {
     expect(body).toContain('![image](assets/t.png)');
   });
 
-  it('无 message 或内容为空白的节点不产生消息块', () => {
+  it('no message Do not create a message block, or an empty node with content', () => {
     const conversation = createConversation([
       createMessage('assistant', { content_type: 'text', parts: ['   '] }),
     ]);
@@ -551,7 +551,7 @@ describe('消息过滤与排版', () => {
     expect(output).not.toContain('## ');
   });
 
-  it('tool 作者名带括号后缀，无 name 时只输出角色名', () => {
+  it('tool Author ’s name with brackets suffix, none name Only output role names', () => {
     const withName = bodyOf(createConversation([
       createMessage('tool', { content_type: 'multimodal_text', parts: ['x'] }, {
         author: { role: 'tool', name: 'python' },
@@ -567,7 +567,7 @@ describe('消息过滤与排版', () => {
     expect(withoutName).toContain(`## ${t('markdown.authorPlugin')}\n`);
   });
 
-  it('时间戳开关关闭时不输出引用行', () => {
+  it('Do not output reference line when timetamp switch closes', () => {
     const body = renderOne(createMessage('assistant', { content_type: 'text', parts: ['x'] }, {
       create_time: 1700000000,
     }));
@@ -575,7 +575,7 @@ describe('消息过滤与排版', () => {
     expect(body).not.toContain('> ');
   });
 
-  it('时间戳开启时输出时间行', () => {
+  it('Output time line on timetamp start', () => {
     const output = conversationToMarkdown(
       createConversation([
         createMessage('assistant', { content_type: 'text', parts: ['x'] }, { create_time: 1700000000 }),
@@ -587,7 +587,7 @@ describe('消息过滤与排版', () => {
     expect(output).toMatch(/> \d{2}:\d{2}/);
   });
 
-  it('开启时间戳但消息无 create_time 时不输出时间行', () => {
+  it('Time stamp on but no news create_time Do not output time line', () => {
     const output = conversationToMarkdown(
       createConversation([
         createMessage('assistant', { content_type: 'text', parts: ['x'] }),
@@ -599,7 +599,7 @@ describe('消息过滤与排版', () => {
     expect(output).not.toContain('> ');
   });
 
-  it('12 小时制时间戳带 AM/PM', () => {
+  it('12 Hourly Timetamps AM/PM', () => {
     const output = conversationToMarkdown(
       createConversation([
         createMessage('assistant', { content_type: 'text', parts: ['x'] }, { create_time: 1700000000 }),
@@ -611,7 +611,7 @@ describe('消息过滤与排版', () => {
     expect(output).toMatch(/AM|PM/i);
   });
 
-  it('连续空行被压缩为最多两个空行', () => {
+  it('Consumed continuous lines to a maximum of two empty lines', () => {
     const output = conversationToMarkdown(
       createConversation([
         createMessage('assistant', { content_type: 'text', parts: ['a\n\n\n\n\nb'] }),
@@ -623,7 +623,7 @@ describe('消息过滤与排版', () => {
     expect(output).not.toMatch(/\n{4,}/);
   });
 
-  it('CRLF 被归一化为 LF', () => {
+  it('CRLF  And it’s been converted  LF', () => {
     const output = conversationToMarkdown(
       createConversation([
         createMessage('assistant', { content_type: 'text', parts: ['a\r\nb'] }),
@@ -645,7 +645,7 @@ describe('frontmatter', () => {
     createMessage('user', { content_type: 'text', parts: ['hi'] }),
   ]);
 
-  it('包含 frontmatter 时输出 YAML 头与字段', () => {
+  it('Organisation frontmatter Timeout YAML Head & Fields', () => {
     const output = conversationToMarkdown(
       conversation,
       { ...options, includeFrontmatter: true },
@@ -658,14 +658,14 @@ describe('frontmatter', () => {
     expect(output).toContain('exported_at: "2026-01-01T00:00:00.000Z"');
   });
 
-  it('不包含 frontmatter 时直接以标题开头', () => {
+  it('_Other Organiser frontmatter , and then start directly with the title', () => {
     const output = conversationToMarkdown(conversation, options, metadata);
 
     expect(output.startsWith('# Test Conversation')).toBe(true);
     expect(output).not.toContain('---\ntitle:');
   });
 
-  it('createTime 为 0 时时间字段输出空串', () => {
+  it('createTime as 0 Time field output empty string', () => {
     const output = conversationToMarkdown(
       conversation,
       { ...options, includeFrontmatter: true },
@@ -675,7 +675,7 @@ describe('frontmatter', () => {
     expect(output).toContain('create_time: ""');
   });
 
-  it('未传 metadata 时使用默认 sourceUrl 与当前时间', () => {
+  it('Unsigned metadata Use default for times sourceUrl Compare with current time', () => {
     const output = conversationToMarkdown(
       conversation,
       { ...options, includeFrontmatter: true },
@@ -685,7 +685,7 @@ describe('frontmatter', () => {
     expect(output).toMatch(/exported_at: "\d{4}-\d{2}-\d{2}T/);
   });
 
-  it('标题中的引号被 YAML 转义', () => {
+  it('Quoted in the title was YAML Conversion', () => {
     const tricky = { ...conversation, title: 'a "quoted" title' };
     const output = conversationToMarkdown(
       tricky,
@@ -698,14 +698,14 @@ describe('frontmatter', () => {
 });
 
 /* ------------------------------------------------------------------ */
-/*  围栏消息块（fenceMessages）                                         */
+/*  Fence Message (fenceMessages)                                         */
 /* ------------------------------------------------------------------ */
 
-/* 格式契约见 docs/dev/specs/fenced-message-blocks.md §2：
- * info string 固定 `text`（不本地化），角色名与时间移到围栏内首行，
- * 外层围栏长度按正文最长连续反引号 + 1（最小 3）。 */
+/* See the contract in the format docs/dev/specs/fenced-message-blocks.md §2:
+ * info string Fixed `text` (Not localized),
+ * The length of the outer fence is the maximum continuous inverted sign in the body + 1 (Min 3). */
 
-describe('围栏消息块', () => {
+describe('Fence Message', () => {
   const fenced = {
     includeFrontmatter: false,
     includeTimestamps: false,
@@ -725,7 +725,7 @@ describe('围栏消息块', () => {
     return bodyWith(conversation, fenced);
   }
 
-  it('关闭时沿用 --- 与 ## 角色，不出现围栏', () => {
+  it('Use on Close --- and ## Role, no fence', () => {
     const body = bodyOf(createConversation([textMessage('user', 'hi')]));
 
     expect(body).toContain('---');
@@ -733,22 +733,22 @@ describe('围栏消息块', () => {
     expect(body).not.toContain('```');
   });
 
-  it('开启时用 text 围栏包裹，首行为角色名', () => {
+  it('Use when opening text Fenced, first character', () => {
     const body = renderFenced(createConversation([textMessage('user', 'hi')]));
 
     expect(body).toBe(`\`\`\`text\n${t('markdown.authorUser')}\n\nhi\n\`\`\`\n`);
   });
 
-  it('开启时不再输出 --- 与 ## 角色', () => {
+  it('Do not output when opening --- and ## role', () => {
     const body = renderFenced(createConversation([textMessage('assistant', 'yo')]));
 
     expect(body).not.toContain('---');
     expect(body).not.toContain('## ');
   });
 
-  it('正文含三个反引号时外层升为四个，内层原样保留', () => {
+  it('Raise the outer layer to four when the text contains three inverted quotation marks, with the inner layer as it stands', () => {
     const body = renderFenced(createConversation([
-      textMessage('assistant', '看这段：\n\n```ts\nconst a = 1;\n```'),
+      textMessage('assistant', 'Look at this: \n\n```ts\nconst a = 1;\n```'),
     ]));
 
     expect(body.startsWith('````text\n')).toBe(true);
@@ -756,7 +756,7 @@ describe('围栏消息块', () => {
     expect(body).toContain('```ts\nconst a = 1;\n```');
   });
 
-  it('正文含四个反引号时外层升为五个', () => {
+  it('Use a five-backtick fence for text containing four consecutive backticks', () => {
     const body = renderFenced(createConversation([
       textMessage('assistant', '````\nraw\n````'),
     ]));
@@ -765,7 +765,7 @@ describe('围栏消息块', () => {
     expect(body.endsWith('\n`````\n')).toBe(true);
   });
 
-  it('开启时间戳时首行为「角色 · HH:MM」', () => {
+  it('Activate when time stamping“role · HH:MM”', () => {
     const body = bodyWith(
       createConversation([
         textMessage('user', 'hi', { create_time: 1700000000 }),
@@ -778,7 +778,7 @@ describe('围栏消息块', () => {
     );
   });
 
-  it('插件消息的带空格作者名不影响围栏', () => {
+  it('The message of the plugin is not affected by the name of the space author', () => {
     const body = renderFenced(createConversation([
       createMessage(
         'tool',
@@ -791,7 +791,7 @@ describe('围栏消息块', () => {
     expect(body).toContain(`${t('markdown.authorPlugin')} (browser)\n\nresult`);
   });
 
-  it('多条消息各自成块，块间一个空行', () => {
+  it('Multiple messages are split into blocks, one empty line between blocks', () => {
     const body = renderFenced(createConversation([
       textMessage('user', 'q'),
       textMessage('assistant', 'a'),
@@ -803,18 +803,18 @@ describe('围栏消息块', () => {
     );
   });
 
-  it('正文只含一两个反引号时外层仍是三个（不足三按三补齐）', () => {
+  it('The outer layer remains three when the text contains only one or two backticks)', () => {
     const body = renderFenced(createConversation([
-      textMessage('assistant', '行内 `code` 与 ``double`` 都出现'),
+      textMessage('assistant', 'Inline `code` and ``double`` They’re all here'),
     ]));
 
     expect(body.startsWith('```text\n')).toBe(true);
     expect(body.endsWith('\n```\n')).toBe(true);
-    expect(body).toContain('行内 `code` 与 ``double`` 都出现');
+    expect(body).toContain('Inline `code` and ``double`` They’re all here');
   });
 
-  it('fenceMessages 缺省（老消息体）时按关闭处理', () => {
-    // 运行时兼容：旧版本的调用方不会带这个字段，不能因此抛错或改变输出
+  it('fenceMessages Close down when default (old source)', () => {
+    // Run-time compatibility: the old version of the caller does not carry this field, and cannot therefore throw or change the output
     const legacyOptions = {
       includeFrontmatter: false,
       includeTimestamps: false,

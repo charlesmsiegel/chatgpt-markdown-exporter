@@ -4,14 +4,14 @@
 
 <img src="public/icons/icon-128.png" width="128" height="128" />
 
-> 中文：[README.md](./README.md)
+> This guide covers the upstream version. See [the fork guide](README.md) for Archive Exporter.
 
 
 [![CI](https://github.com/devcxl/chatgpt-markdown-exporter/actions/workflows/ci.yml/badge.svg)](https://github.com/devcxl/chatgpt-markdown-exporter/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/github/package-json/v/devcxl/chatgpt-markdown-exporter)](https://github.com/devcxl/chatgpt-markdown-exporter/releases)
 [![License](https://img.shields.io/github/license/devcxl/chatgpt-markdown-exporter)](./LICENSE)
 [![Chrome Web Store](https://img.shields.io/badge/Chrome-Web%20Store-blue?logo=googlechrome)](https://chromewebstore.google.com/detail/chatgpt-markdown-exporter/dmgehjjgabifepdkoilhaokaojohfbpm)
-[![Firefox Add-on](https://img.shields.io/badge/Firefox-Add--on-orange?logo=firefoxbrowser)](https://addons.mozilla.org/zh-CN/firefox/addon/chatgpt-markdown-exporter1/)
+[![Firefox Add-on](https://img.shields.io/badge/Firefox-Add--on-orange?logo=firefoxbrowser)](https://addons.mozilla.org/en-US/firefox/addon/chatgpt-markdown-exporter1/)
 
 Browser extension that exports ChatGPT conversations to Markdown files. Supports Chrome and Firefox.
 
@@ -33,7 +33,7 @@ Browser extension that exports ChatGPT conversations to Markdown files. Supports
 
 ## Installation
 
-**Chrome Web Store：** [Install from store](https://chromewebstore.google.com/detail/chatgpt-markdown-exporter/dmgehjjgabifepdkoilhaokaojohfbpm)
+**Chrome Web Store: ** [Install from store](https://chromewebstore.google.com/detail/chatgpt-markdown-exporter/dmgehjjgabifepdkoilhaokaojohfbpm)
 
 <a href="https://chromewebstore.google.com/detail/chatgpt-markdown-exporter/dmgehjjgabifepdkoilhaokaojohfbpm"><img src="https://storage.googleapis.com/web-dev-uploads/image/WlD8wC6g8khYWPJUsQceQkhXSlv1/iNEddTyWiMfLSwFD6qGq.png" height="60" alt="Chrome Web Store"></a>
 
@@ -47,9 +47,9 @@ Or download `*-chrome.zip` from [Releases](https://github.com/devcxl/chatgpt-mar
 
 ### Firefox
 
-**Now available on Firefox Add-ons:** [Install from store](https://addons.mozilla.org/zh-CN/firefox/addon/chatgpt-markdown-exporter1/)
+**Now available on Firefox Add-ons:** [Install from store](https://addons.mozilla.org/en-US/firefox/addon/chatgpt-markdown-exporter1/)
 
-<a href="https://addons.mozilla.org/zh-CN/firefox/addon/chatgpt-markdown-exporter1/"><img src="https://extensionworkshop.com/assets/img/documentation/publish/get-the-addon-178x60px.png" height="60" alt="Get the addon"></a>
+<a href="https://addons.mozilla.org/en-US/firefox/addon/chatgpt-markdown-exporter1/"><img src="https://extensionworkshop.com/assets/img/documentation/publish/get-the-addon-178x60px.png" height="60" alt="Get the addon"></a>
 
 Or download `*-firefox.zip` from [Releases](https://github.com/devcxl/chatgpt-markdown-exporter/releases) for manual installation:
 

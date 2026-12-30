@@ -1,9 +1,9 @@
 {
-  "extName": "ChatGPT Markdown Exporter",
+  "extName": "ChatGPT Archive Exporter",
   "extDescription": "Export ChatGPT conversations as Markdown files, with code blocks, math formulas and image placeholders preserved.",
-  "extDefaultTitle": "ChatGPT Markdown Exporter",
+  "extDefaultTitle": "ChatGPT Archive Exporter",
   "app": {
-    "name": "ChatGPT Markdown Exporter",
+    "name": "ChatGPT Archive Exporter",
     "description": "Export ChatGPT conversations as Markdown files."
   },
   "common": {
@@ -21,6 +21,8 @@
     "loadMore": "Load more…"
   },
   "options": {
+    "images": "Include active branch images",
+    "raw": "Raw JSON (all branches and metadata)",
     "frontmatter": "Include YAML frontmatter",
     "timestamps": "Include message timestamps",
     "timestamp24h": "Use 24-hour format",

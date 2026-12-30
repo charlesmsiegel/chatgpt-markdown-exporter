@@ -1,15 +1,15 @@
 /**
- * 校验构建产物的本地化链路（issue #11 的回归防线）。
+ * Validation of localization links to construction products (issue #11 The line of return).
  *
- * 单元测试只能读源码配置；这里直接检查 dist 下的解包产物：
- *   - 每个源码 locale 都有对应的 _locales/<locale>/messages.json 且非空
- *   - manifest 声明了 default_locale
- *   - manifest 的 name / description / action.default_title 使用 __MSG_ 占位符
- *   - manifest 中所有 __MSG_ 引用在每种 locale 的 messages.json 里都能解析
+ * Unit testing can only read source configuration; check directly here dist Unpacked under:
+ *   - Every source code locale It’s all right _locales/<locale>/messages.json And not empty
+ *   - manifest I’ve made a declaration default_locale
+ *   - manifest of name / description / action.default_title use __MSG_ Placeholder
+ *   - manifest All __MSG_ Quote in each locale of messages.json It’s all in there
  *
- * 用法：
- *   node scripts/verify-artifact-i18n.mjs [产物目录...]
- * 不传目录时默认检查 dist/chrome-mv3 与 dist/firefox-mv3。
+ * Usage:
+ *   node scripts/verify-artifact-i18n.mjs [Product Directory...]
+ * Check default when not sending directory dist/chrome-mv3 and dist/firefox-mv3.
  */
 import { readFile, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -54,13 +54,13 @@ async function expectedLocalesFromSource() {
     .sort();
 }
 
-/** 返回错误列表；空数组表示通过 */
+/** returns the list of errors; empty arrays indicate pass */
 export async function verifyArtifactI18n(artifactDir, expectedLocales) {
   const errors = [];
   const manifestPath = resolve(artifactDir, 'manifest.json');
 
   if (!existsSync(manifestPath)) {
-    return [`缺少 manifest.json：${manifestPath}`];
+    return [` Missing manifest.json: ${manifestPath}`];
   }
 
   let manifest;
@@ -68,16 +68,16 @@ export async function verifyArtifactI18n(artifactDir, expectedLocales) {
     manifest = await readJson(manifestPath);
   }
   catch (error) {
-    return [`manifest.json 无法解析：${error instanceof Error ? error.message : String(error)}`];
+    return [`manifest.json could not be parsed: ${error instanceof Error ? error.message : String(error)}`];
   }
 
   const defaultLocale = manifest.default_locale;
 
   if (typeof defaultLocale !== 'string' || !defaultLocale) {
-    errors.push('manifest 缺少 default_locale（产物含 _locales 时浏览器会判为无效扩展）');
+    errors.push('Missing default_locale in a localized manifest');
   }
   else if (!expectedLocales.includes(defaultLocale)) {
-    errors.push(`default_locale=${defaultLocale} 没有对应的源码 locale`);
+    errors.push(`default_locale=${defaultLocale} has no matching source locale`);
   }
 
   for (const [label, value] of [
@@ -90,21 +90,21 @@ export async function verifyArtifactI18n(artifactDir, expectedLocales) {
     }
 
     if (typeof value !== 'string' || !MSG_ONLY.test(value)) {
-      errors.push(`manifest.${label} 必须是 __MSG_ 占位符，实际为 ${JSON.stringify(value)}`);
+      errors.push(`manifest.${label} must use a __MSG_ placeholder. Found ${JSON.stringify(value)}`);
     }
   }
 
   const refs = [...collectMsgRefs(manifest)].sort();
 
   if (refs.length === 0) {
-    errors.push('manifest 中没有任何 __MSG_ 占位符（本地化已被绕过）');
+    errors.push('Manifest contains no localization placeholders');
   }
 
   for (const locale of expectedLocales) {
     const messagesPath = resolve(artifactDir, '_locales', locale, 'messages.json');
 
     if (!existsSync(messagesPath)) {
-      errors.push(`缺少 _locales/${locale}/messages.json`);
+      errors.push(` Missing _locales/${locale}/messages.json`);
       continue;
     }
 
@@ -113,12 +113,12 @@ export async function verifyArtifactI18n(artifactDir, expectedLocales) {
       messages = await readJson(messagesPath);
     }
     catch (error) {
-      errors.push(`_locales/${locale}/messages.json 无法解析：${error instanceof Error ? error.message : String(error)}`);
+      errors.push(`_locales/${locale}/messages.json could not be parsed: ${error instanceof Error ? error.message : String(error)}`);
       continue;
     }
 
     if (!messages || typeof messages !== 'object' || Object.keys(messages).length === 0) {
-      errors.push(`_locales/${locale}/messages.json 为空`);
+      errors.push(`_locales/${locale}/messages.json Empty `);
       continue;
     }
 
@@ -126,7 +126,7 @@ export async function verifyArtifactI18n(artifactDir, expectedLocales) {
       const message = messages[key]?.message;
 
       if (typeof message !== 'string' || message.trim() === '') {
-        errors.push(`_locales/${locale}/messages.json 缺少占位符 ${key} 对应的文案`);
+        errors.push(`_locales/${locale}/messages.json is missing the message for ${key}`);
       }
     }
   }
@@ -150,14 +150,14 @@ async function main() {
 
     if (errors.length > 0) {
       failed = true;
-      console.error(`产物本地化校验失败：${dir}`);
+      console.error(`Localization validation failed: ${dir}`);
 
       for (const error of errors) {
         console.error(`  - ${error}`);
       }
     }
     else {
-      console.log(`产物本地化校验通过：${dir}（${expectedLocales.join(', ')}）`);
+      console.log(`Localization validation passed: ${dir} (${expectedLocales.join(', ')})`);
     }
   }
 

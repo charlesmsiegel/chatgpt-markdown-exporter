@@ -7,8 +7,8 @@ type ZipTextFile = {
 
 type ZipEntry = {
   filename: string;
-  content: string; // 文本内容（.md 文件）
-  data?: string; // base64 编码的二进制数据（图片等）
+  content: string; // Text Contents (.md File)
+  data?: string; // base64 Encoded binary data (photograms, etc.))
 };
 
 function base64ToUint8Array(base64: string): Uint8Array {

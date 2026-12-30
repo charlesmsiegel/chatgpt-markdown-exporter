@@ -4,8 +4,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-/* scripts/verify-artifact-i18n.mjs 是发布流程的产物级回归防线（issue #11）：
- * 源码层面的 manifest-i18n.test.ts 看不到构建后 _locales 是否真的存在。 */
+/* scripts/verify-artifact-i18n.mjs It’s the release process’s grade back line (issue #11):
+ * Source level manifest-i18n.test.ts Can not get folder: %s: %s _locales Is it really there?. */
 
 const script = resolve(process.cwd(), 'scripts/verify-artifact-i18n.mjs');
 const tempDirs: string[] = [];
@@ -33,9 +33,9 @@ function makeArtifact(options: {
       extDefaultTitle: { message: 'Exporter' },
     },
     zh_CN: {
-      extName: { message: '导出器' },
-      extDescription: { message: '导出对话' },
-      extDefaultTitle: { message: '导出器' },
+      extName: { message: 'Exporter' },
+      extDescription: { message: 'Export Dialogue' },
+      extDefaultTitle: { message: 'Exporter' },
     },
   };
 
@@ -65,14 +65,14 @@ afterEach(() => {
 });
 
 describe('verify-artifact-i18n', () => {
-  it('_locales 与 manifest 占位符齐全时通过', () => {
+  it('_locales and manifest Placeholder fully passes', () => {
     const result = run(makeArtifact());
 
     expect(result.ok).toBe(true);
-    expect(result.output).toContain('校验通过');
+    expect(result.output).toContain('validation passed');
   });
 
-  it('产物缺少 _locales 时失败', () => {
+  it('Short of products _locales Time Failed', () => {
     const dir = makeArtifact({ locales: {} });
     const result = run(dir);
 
@@ -81,7 +81,7 @@ describe('verify-artifact-i18n', () => {
     expect(result.output).toContain('_locales/zh_CN/messages.json');
   });
 
-  it('manifest 占位符在某个 locale 中缺文案时失败', () => {
+  it('manifest Placeholder in locale Failed when missing', () => {
     const dir = makeArtifact({
       locales: {
         en: {
@@ -90,8 +90,8 @@ describe('verify-artifact-i18n', () => {
           extDefaultTitle: { message: 'Exporter' },
         },
         zh_CN: {
-          extName: { message: '导出器' },
-          extDescription: { message: '导出对话' },
+          extName: { message: 'Exporter' },
+          extDescription: { message: 'Export Dialogue' },
         },
       },
     });
@@ -102,7 +102,7 @@ describe('verify-artifact-i18n', () => {
     expect(result.output).toContain('extDefaultTitle');
   });
 
-  it('manifest 名称硬编码而非 __MSG_ 时失败', () => {
+  it('manifest Hard Encoding of Names instead of __MSG_ Time Failed', () => {
     const dir = makeArtifact({
       manifest: {
         manifest_version: 3,
@@ -118,7 +118,7 @@ describe('verify-artifact-i18n', () => {
     expect(result.output).toContain('manifest.name');
   });
 
-  it('缺少 default_locale 时失败', () => {
+  it('Missing default_locale Time Failed', () => {
     const dir = makeArtifact({
       manifest: {
         manifest_version: 3,

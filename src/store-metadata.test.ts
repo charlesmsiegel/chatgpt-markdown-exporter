@@ -3,8 +3,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
-/* amo-metadata.json 是 AMO 商店页文案的唯一来源，且随 release 自动提交。
- * 结构写错不会在本地构建时暴露，只会在提交 AMO 时报 400，因此在此固化约束。 */
+/* amo-metadata.json is AMO The only source of the store pages, and so on release Automatically submit.
+ * The error in the structure will not be exposed when building locally, but will only be submitted AMO Times 400, So here we are, we are solidified. */
 
 const root = process.cwd();
 const metadata = JSON.parse(readFileSync(resolve(root, 'amo-metadata.json'), 'utf-8'));
@@ -12,8 +12,8 @@ const metadata = JSON.parse(readFileSync(resolve(root, 'amo-metadata.json'), 'ut
 type Messages = Record<string, { message: string }>;
 
 /**
- * 读取 i18n 文案源（src/locales/*.json）并展平为 Chrome message name。
- * 统一 i18n 后 public/_locales 已删除，src/locales 是唯一来源。
+ * Read i18n Document Sources (src/locales/*.json)And spread it as a Chrome message name.
+ * Harmonization i18n Back public/_locales Deleted, src/locales It’s the only source.
  */
 function readLocale(locale: string): Messages {
   const nested = JSON.parse(readFileSync(resolve(root, 'src/locales', `${locale}.json`), 'utf-8'));
@@ -36,16 +36,16 @@ function readLocale(locale: string): Messages {
   return out;
 }
 
-describe('amo-metadata.json 结构', () => {
-  it('包含 AMO 上架必需字段（缺任一都会被提交 API 拒绝）', () => {
-    // 首次上架必需项：version.license、name、summary、categories
+describe('amo-metadata.json Structure', () => {
+  it('Organisation AMO Required Fields for Upsight (one missing will be submitted) API Reject)', () => {
+    // Required for first-time loading: version.license, name, summary, categories
     expect(metadata.version?.license).toBeTruthy();
     expect(metadata.name).toBeTruthy();
     expect(metadata.summary).toBeTruthy();
     expect(metadata.categories?.firefox?.length).toBeGreaterThan(0);
   });
 
-  it('supported_locales 与各翻译字段的语言键完全一致', () => {
+  it('supported_locales Full alignment with language keys for translation fields', () => {
     const locales: string[] = metadata.supported_locales;
 
     expect(locales.length).toBeGreaterThan(0);
@@ -55,7 +55,7 @@ describe('amo-metadata.json 结构', () => {
     }
   });
 
-  it('每个翻译字段在每种语言下都非空', () => {
+  it('Each translation field is not empty in each language', () => {
     for (const field of ['name', 'summary', 'description'] as const) {
       for (const locale of metadata.supported_locales as string[]) {
         expect(metadata[field][locale]?.trim(), `${field}.${locale}`).toBeTruthy();
@@ -63,33 +63,33 @@ describe('amo-metadata.json 结构', () => {
     }
   });
 
-  it('不含已失效的 approval_notes（曾引用已删除的 SOURCE_CODE_REVIEW.md）', () => {
+  it('Excludes expired approval_notes (Quoted SOURCE_CODE_REVIEW.md)', () => {
     expect(metadata.version).not.toHaveProperty('approval_notes');
   });
 });
 
-describe('amo-metadata 与包内 i18n 一致性', () => {
-  it('AMO 英文名与包内 extName 一致', () => {
+describe('amo-metadata With the bag i18n Coherence', () => {
+  it('AMO English Name and Package extName Unanimously', () => {
     expect(metadata.name['en-US']).toBe(readLocale('en').extName.message);
   });
 
-  it('AMO 中文名与包内 extName 一致（避免商店与工具栏显示不同名称）', () => {
+  it('AMO Chinese and inside extName Align (avoid different names from store and toolbar))', () => {
     expect(metadata.name['zh-CN']).toBe(readLocale('zh_CN').extName.message);
   });
 });
 
-describe('包内简短说明的字数上限', () => {
-  // Chrome Web Store 对 manifest description 有 132 字符硬限制，
-  // 超出会在拖包上传时报 "The description field in manifest is too long"。
+describe('A short-described maximum number of words in the package', () => {
+  // Chrome Web Store for manifest description has 132 Hard Limit for Characters,
+  // The time paper will be uploaded in a drag bag "The description field in manifest is too long".
   const CWS_DESCRIPTION_LIMIT = 132;
 
-  it.each(['en', 'zh_CN'])('%s 的 extDescription 不超过 132 字符', (locale) => {
+  it.each(['en', 'zh_CN'])('%s of extDescription No more than 132 characters', (locale) => {
     const description = readLocale(locale).extDescription.message;
 
     expect(description.length).toBeLessThanOrEqual(CWS_DESCRIPTION_LIMIT);
   });
 
-  it.each(['en', 'zh_CN'])('%s 的 extName 非空', (locale) => {
+  it.each(['en', 'zh_CN'])('%s of extName Non-empty', (locale) => {
     expect(readLocale(locale).extName.message.trim()).not.toBe('');
   });
 });
@@ -108,27 +108,27 @@ describe('prepare-amo-metadata.mjs', () => {
     return JSON.parse(readFileSync('/tmp/amo-test.json', 'utf-8'));
   }
 
-  it('注入 release notes 到所有支持的语言', () => {
-    const output = run('## 新增\n\n- 某功能') as { version: { release_notes: Record<string, string> } };
+  it('Injection release notes To All Supported Languages', () => {
+    const output = run('## Add\n\n- A function') as { version: { release_notes: Record<string, string> } };
 
     expect(Object.keys(output.version.release_notes).sort())
       .toEqual([...(metadata.supported_locales as string[])].sort());
-    expect(output.version.release_notes['en-US']).toContain('某功能');
+    expect(output.version.release_notes['en-US']).toContain('A function');
   });
 
-  it('release notes 为空时沿用兜底文案', () => {
+  it('release notes Use the background case for the time available', () => {
     const output = run('   ') as { version: { release_notes: Record<string, string> } };
 
     expect(output.version.release_notes['en-US']).toBe(metadata.version.release_notes['en-US']);
   });
 
-  it('不传 notes 文件时输出与源文件一致', () => {
+  it('No pass notes Output is consistent with source file', () => {
     const output = run();
 
     expect(output).toEqual(metadata);
   });
 
-  it('原文件的其余字段被完整保留', () => {
+  it('The remaining fields of the original document were fully preserved', () => {
     const output = run('notes') as Record<string, unknown>;
 
     expect(output.name).toEqual(metadata.name);
